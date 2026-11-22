@@ -41,11 +41,11 @@ def build_logging_config(settings: Settings) -> dict[str, Any]:
                 "stream": "ext://sys.stdout",
             },
             "rotating_file": {
-                "class": "logging.handlers.RotatingFileHandler",
+                "class": "logging.handlers.TimedRotatingFileHandler",
                 "formatter": "standard",
                 "level": settings.log_level,
                 "filename": str(log_path),
-                "maxBytes": settings.log_max_bytes,
+                "when": "midnight",
                 "backupCount": settings.log_backup_count,
                 "encoding": "utf-8",
             },

@@ -8,6 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.core.constants import DEFAULT_CORS_ORIGINS, LLMProvider
 
+DEFAULT_JWT_SECRET = "replace_with_a_long_random_string"
+
 
 class Settings(BaseSettings):
     """Central configuration for the API and future infrastructure services."""
@@ -98,7 +100,7 @@ class Settings(BaseSettings):
     )
 
     jwt_secret_key: SecretStr = Field(
-        default=SecretStr("replace_with_a_long_random_string"),
+        default=SecretStr(DEFAULT_JWT_SECRET),
         validation_alias="JWT_SECRET_KEY",
     )
     jwt_algorithm: str = Field(default="HS256", validation_alias="JWT_ALGORITHM")
@@ -127,11 +129,6 @@ class Settings(BaseSettings):
         default="pyrag-mentor.log",
         validation_alias="LOG_FILE_NAME",
     )
-    log_max_bytes: int = Field(
-        default=5_000_000,
-        ge=1024,
-        validation_alias="LOG_MAX_BYTES",
-    )
     log_backup_count: int = Field(
         default=5,
         ge=1,
@@ -148,6 +145,17 @@ class Settings(BaseSettings):
         if normalized not in allowed:
             raise ValueError(f"LOG_LEVEL must be one of: {', '.join(sorted(allowed))}")
         return normalized
+
+    def check_jwt_secret(self) -> None:
+        secret = self.jwt_secret_key.get_secret_value().strip()
+        if not self.debug and (
+            secret in {DEFAULT_JWT_SECRET, "docker-development-secret-change-me"}
+            or len(secret.encode()) < 32
+        ):
+            raise RuntimeError(
+                "JWT_SECRET_KEY must be a non-default secret of at least 32 bytes "
+                "when DEBUG=false"
+            )
 
     @property
     def cors_origin_list(self) -> list[str]:
