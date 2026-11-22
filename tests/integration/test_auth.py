@@ -44,7 +44,7 @@ def auth_context(tmp_path: Path) -> Generator[AuthTestContext]:
         async with sessions() as session:
             yield session
 
-    app = create_app(Settings(log_dir=tmp_path))
+    app = create_app(Settings(debug=True, log_dir=tmp_path))
     app.dependency_overrides[get_async_session] = override_session
     with TestClient(app) as client:
         yield AuthTestContext(client, sessions)

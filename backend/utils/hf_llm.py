@@ -3,11 +3,40 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 _generation_lock = threading.Lock()
+
+
+def text_model_is_cached(model_name: str) -> bool:
+    """Check the local text model snapshot without downloading or generating."""
+    from huggingface_hub import snapshot_download
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    path = Path(model_name)
+    if not path.is_dir():
+        try:
+            path = Path(snapshot_download(model_name, local_files_only=True))
+        except (LocalEntryNotFoundError, ValueError):
+            return False
+    if not (path / "config.json").is_file() or not any(
+        (path / name).is_file() for name in ("tokenizer.json", "tokenizer.model")
+    ):
+        return False
+    index = path / "model.safetensors.index.json"
+    if not index.is_file():
+        return (path / "model.safetensors").is_file()
+    try:
+        weights = json.loads(index.read_text())["weight_map"]
+        return bool(weights) and all(
+            (path / name).is_file() for name in weights.values()
+        )
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return False
 
 
 class HuggingFaceLLM:

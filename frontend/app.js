@@ -1,157 +1,172 @@
-const tokenKey = "pyrag_access_token";
-const authView = document.querySelector("#auth-view");
-const profileView = document.querySelector("#profile-view");
-const message = document.querySelector("#form-message");
-const registerForm = document.querySelector("#register-form");
-const loginForm = document.querySelector("#login-form");
+import { initializeWeather } from "./weather.js";
 
-const errorTranslations = {
-  "Email already registered": "Этот email уже зарегистрирован.",
-  "Username already taken": "Такое имя пользователя уже занято.",
-  "User already exists": "Пользователь с такими данными уже существует.",
-  "Invalid credentials": "Неверная почта или пароль.",
-  "Account is disabled": "Этот аккаунт отключён.",
-  "Invalid or expired token": "Сессия закончилась. Войдите снова."
-};
+export const $ = (selector, root = document) => root.querySelector(selector);
 
-function showMessage(text, type = "error") {
-  message.textContent = text;
-  message.className = `message ${type}`;
+const TOKEN_KEY = "pyrag_access_token";
+const auth = $("#auth-dialog");
+let token = sessionStorage.getItem(TOKEN_KEY);
+let account = null;
+let register = false;
+let authRequest;
+const listeners = [];
+
+const authMessages = new Map([
+  ["Incorrect email or password", "Проверьте почту и пароль."],
+  ["Invalid credentials", "Проверьте почту и пароль."],
+  ["Email already registered", "Эта почта уже зарегистрирована."],
+  ["Username already taken", "Это имя пользователя уже занято."],
+  ["User already exists", "Аккаунт с такими данными уже существует."],
+  ["Inactive user", "Этот аккаунт отключён."],
+]);
+
+export function feedback(element, message = "", kind = "error") {
+  element.textContent = message;
+  element.dataset.kind = kind;
+  element.hidden = !message;
 }
 
-function clearMessage() {
-  message.textContent = "";
-  message.className = "message hidden";
-}
-
-function apiError(payload) {
-  if (typeof payload?.detail === "string") {
-    return errorTranslations[payload.detail] || payload.detail;
-  }
-  if (Array.isArray(payload?.detail)) {
-    return payload.detail.map((item) => item.msg.replace(/^Value error, /, "")).join(" ");
-  }
-  return "Не удалось выполнить запрос. Попробуйте ещё раз.";
-}
-
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(apiError(payload));
-  return payload;
-}
-
-function setLoading(form, loading) {
-  const button = form.querySelector("button[type='submit']");
-  button.disabled = loading;
-  button.querySelector("span").textContent = loading ? "Подождите…" : button.dataset.label;
-}
-
-function showProfile(user) {
-  authView.classList.add("hidden");
-  profileView.classList.remove("hidden");
-  document.dispatchEvent(new Event("weather:login"));
-  document.querySelector("#profile-name").textContent = user.full_name || user.username;
-  document.querySelector("#profile-email").textContent = user.email;
-  document.querySelector("#profile-username").textContent = user.username;
-  document.querySelector("#profile-role").textContent = user.role === "user" ? "Пользователь" : user.role;
-}
-
-async function loadProfile(token) {
+export async function request(path, options = {}) {
+  const headers = new Headers(options.headers);
+  if (token) headers.set("Authorization", "Bearer " + token);
+  let response;
   try {
-    const user = await request("/auth/me", { headers: { Authorization: `Bearer ${token}` } });
-    showProfile(user);
+    response = await fetch(path, { ...options, headers });
   } catch (error) {
-    sessionStorage.removeItem(tokenKey);
-    authView.classList.remove("hidden");
-    profileView.classList.add("hidden");
-    if (error.message) showMessage(error.message);
+    if (error.name === "AbortError") throw error;
+    throw new Error("Нет связи с приложением. Проверьте подключение и попробуйте снова.");
   }
+  const data = await response.json().catch(() => ({}));
+  if (response.ok) return data;
+  const detail = data.detail;
+  const error = new Error(
+    (typeof detail === "string" && (authMessages.get(detail) || detail)) ||
+    (response.status === 422 ? "Проверьте значения полей." : "Запрос не выполнен. Попробуйте ещё раз.")
+  );
+  error.status = response.status;
+  throw error;
 }
 
-async function submitAuth(form, path) {
-  clearMessage();
-  if (!form.reportValidity()) return;
-  setLoading(form, true);
-  const values = Object.fromEntries(new FormData(form));
-  if (!values.full_name) delete values.full_name;
-  try {
-    const result = await request(path, { method: "POST", body: JSON.stringify(values) });
-    sessionStorage.setItem(tokenKey, result.access_token);
-    await loadProfile(result.access_token);
-    form.reset();
-  } catch (error) {
-    showMessage(error.message);
-  } finally {
-    setLoading(form, false);
-  }
+function refreshAccount() {
+  $("#sign-in").hidden = Boolean(account);
+  $("#account-menu").hidden = !account;
+  $("#account-name").textContent = account?.username || "";
+  $("#account-email").textContent = account?.email || "";
+  listeners.forEach(listener => listener(account));
 }
 
-document.querySelectorAll(".primary-button").forEach((button) => {
-  button.dataset.label = button.querySelector("span").textContent;
+function showAuthForm() {
+  $("#login-form").hidden = register;
+  $("#register-form").hidden = !register;
+  $("#auth-title").textContent = register ? "Создать аккаунт" : "Войти";
+  $("#switch-auth").textContent = register ? "Уже есть аккаунт? Войти" : "Создать аккаунт";
+  feedback($("#auth-message"));
+}
+
+function openAuth(context = "") {
+  register = false;
+  showAuthForm();
+  feedback($("#auth-context"), context, "status");
+  if (!auth.open) auth.showModal();
+}
+
+function signOut() {
+  token = null;
+  account = null;
+  sessionStorage.removeItem(TOKEN_KEY);
+  $("#account-menu").open = false;
+  refreshAccount();
+}
+
+$("#sign-in").addEventListener("click", () => openAuth());
+$("#sign-out").addEventListener("click", signOut);
+$("#contributions-sign-in").addEventListener("click", () => openAuth("Войдите, чтобы добавить фото."));
+$(".dialog-close", auth).addEventListener("click", () => auth.close());
+auth.addEventListener("close", () => {
+  authRequest?.abort();
+  auth.querySelectorAll("form").forEach(form => form.reset());
+});
+$("#switch-auth").addEventListener("click", () => {
+  if (authRequest) return;
+  register = !register;
+  showAuthForm();
+  $(register ? "#register-form input" : "#login-form input").focus();
 });
 
-document.querySelectorAll(".tab").forEach((tab) => {
-  tab.addEventListener("click", () => {
-    const isRegister = tab.dataset.tab === "register";
-    document.querySelectorAll(".tab").forEach((item) => {
-      item.classList.toggle("active", item === tab);
-      item.setAttribute("aria-selected", String(item === tab));
-    });
-    registerForm.classList.toggle("hidden", !isRegister);
-    loginForm.classList.toggle("hidden", isRegister);
-    document.querySelector("#card-title").textContent = isRegister ? "Создать аккаунт" : "С возвращением";
-    document.querySelector("#card-subtitle").textContent = isRegister
-      ? "Заполните данные — это займёт меньше минуты."
-      : "Введите данные своего аккаунта.";
-    clearMessage();
+for (const [form, path] of [
+  [$("#login-form"), "/auth/login"],
+  [$("#register-form"), "/auth/register"],
+]) {
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (authRequest) return;
+    const button = $("button[type=submit]", form);
+    button.disabled = true;
+    authRequest = new AbortController();
+    const body = Object.fromEntries(new FormData(form));
+    if (path === "/auth/register" && (!/\p{Lu}/u.test(body.password) || !/\p{Nd}/u.test(body.password) || new TextEncoder().encode(body.password).length > 72)) {
+      feedback($("#auth-message"), "Добавьте заглавную букву и цифру. Пароль должен занимать до 72 байт.");
+      authRequest = null;
+      button.disabled = false;
+      return;
+    }
+    try {
+      const data = await request(path, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body),
+        signal: authRequest.signal,
+      });
+      token = data.access_token;
+      account = data;
+      sessionStorage.setItem(TOKEN_KEY, token);
+      refreshAccount();
+      auth.close();
+    } catch (error) {
+      if (error.name !== "AbortError") feedback($("#auth-message"), error.message);
+    } finally {
+      authRequest = null;
+      button.disabled = false;
+    }
   });
-});
-
-document.querySelectorAll(".password-toggle").forEach((button) => {
-  button.addEventListener("click", () => {
-    const input = button.previousElementSibling;
-    const shouldShow = input.type === "password";
-    input.type = shouldShow ? "text" : "password";
-    button.textContent = shouldShow ? "Скрыть" : "Показать";
-    button.setAttribute("aria-label", shouldShow ? "Скрыть пароль" : "Показать пароль");
-  });
-});
-
-registerForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  submitAuth(registerForm, "/auth/register");
-});
-
-loginForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  submitAuth(loginForm, "/auth/login");
-});
-
-document.querySelector("#logout-button").addEventListener("click", () => {
-  sessionStorage.removeItem(tokenKey);
-  profileView.classList.add("hidden");
-  authView.classList.remove("hidden");
-  clearMessage();
-  document.dispatchEvent(new Event("weather:logout"));
-});
-
-async function checkHealth() {
-  const status = document.querySelector("#server-status");
-  try {
-    const result = await request("/health");
-    const online = result.status === "healthy";
-    status.className = `server-status ${online ? "online" : "offline"}`;
-    status.lastElementChild.textContent = online ? "Система работает" : "База данных недоступна";
-  } catch {
-    status.className = "server-status offline";
-    status.lastElementChild.textContent = "Сервер недоступен";
-  }
 }
 
-checkHealth();
-const existingToken = sessionStorage.getItem(tokenKey);
-if (existingToken) loadProfile(existingToken);
+const pages = new Set(["forecast", "catalog", "contributions"]);
+let activePage;
+function navigate() {
+  const hash = location.hash.slice(1);
+  const next = pages.has(hash) ? hash : "forecast";
+  if (next === activePage) return;
+  activePage = next;
+  document.querySelectorAll("[data-page]").forEach(section => {
+    section.hidden = section.dataset.page !== next;
+  });
+  document.querySelectorAll("[data-nav]").forEach(link => {
+    if (link.dataset.nav === next) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  document.dispatchEvent(new CustomEvent("weather:page", { detail: next }));
+  window.scrollTo(0, 0);
+}
+
+initializeWeather({
+  requireAccount() {
+    if (account) return true;
+    openAuth("Войдите, чтобы получить прогноз по фото.");
+    return false;
+  },
+  sessionExpired() {
+    signOut();
+    openAuth("Сеанс завершился. Войдите снова.");
+  },
+  onAccount(listener) { listeners.push(listener); },
+});
+window.addEventListener("hashchange", navigate);
+navigate();
+if (token) {
+  request("/auth/me").then(user => {
+    account = user;
+    refreshAccount();
+  }).catch(error => {
+    if (error.status === 401 || error.status === 404) signOut();
+  });
+}

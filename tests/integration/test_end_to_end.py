@@ -1,21 +1,24 @@
 """Registration, photo forecast, caching, contributions and moderation."""
 
+import asyncio
 import io
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from backend.api.main import create_app
 from backend.api.routes import weather as routes
+from backend.api.routes import weather_admin
 from backend.core.config import Settings
-from backend.data.weather import Weather
-from backend.db.models import Base, User
+from backend.data.weather import Weather, jpeg, street_edit_prompt
+from backend.db.models import Base, KnowledgeBaseEntry, User
 from backend.db.session import get_async_session
 from backend.db.weather import WeatherReview
 from backend.utils.security import create_access_token
@@ -28,6 +31,7 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         await conn.run_sync(Base.metadata.create_all)
     async with factory() as db:
         db.add(WeatherReview(id="review", question="Казань снег", draft="Ошибка"))
+        db.add(WeatherReview(id="reject", question="Казань дождь", draft="Ошибка"))
         db.add(
             User(
                 id="editor",
@@ -55,6 +59,26 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         )
 
     monkeypatch.setattr(routes, "forecast", forecast)
+
+    async def forecast_hours(
+        latitude: float, longitude: float, hours: list[int]
+    ) -> list[Weather]:
+        point = await forecast()
+        return [
+            point.model_copy(update={"time": point.time + timedelta(hours=hour)})
+            for hour in hours
+        ]
+
+    monkeypatch.setattr(routes, "forecast_hours", forecast_hours)
+
+    def generate(photo: bytes, selected: Weather, recent: list[Weather]) -> bytes:
+        assert photo.startswith(b"\xff\xd8")
+        assert selected.time == datetime(2026, 1, 1, 15, tzinfo=UTC)
+        assert [point.time.hour for point in recent] == [13, 14, 15]
+        assert "fresh snow" in street_edit_prompt(selected, recent)
+        return jpeg(Image.new("RGB", (80, 60), "#e9f1fb"))
+
+    monkeypatch.setattr(routes, "render_ai", generate)
     app = create_app(Settings(log_dir=tmp_path))
     app.dependency_overrides[get_async_session] = session
     editor = {"Authorization": "Bearer " + create_access_token({"sub": "editor"})}
@@ -77,18 +101,112 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         assert client.get("/hitl/uncertain", headers=headers).status_code == 403
         review_url = "/hitl/uncertain/review/confirm"
         correction = {"text": "При снегопаде видимость может ухудшиться."}
+        insert_entries = routes.insert_entries
+        queued: list[str] = []
+
+        async def check_committed_correction() -> None:
+            async with factory() as db:
+                review = await db.get(WeatherReview, "review")
+                assert review is not None and review.status == "confirmed"
+                entry = await db.scalar(
+                    select(KnowledgeBaseEntry).where(
+                        KnowledgeBaseEntry.answer == correction["text"]
+                    )
+                )
+                assert entry is not None
+                queued.append(entry.id)
+
+        monkeypatch.setattr(
+            weather_admin, "enqueue_reindex", check_committed_correction
+        )
+
+        async def fail_after_insert(*args: Any, **kwargs: Any) -> None:
+            await insert_entries(*args, **kwargs)
+            raise RuntimeError("test transaction interruption")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(routes, "insert_entries", fail_after_insert)
+            with pytest.raises(RuntimeError, match="transaction interruption"):
+                client.post(review_url, headers=editor, json=correction)
+        async with factory() as db:
+            pending = await db.get(WeatherReview, "review")
+            assert pending is not None and pending.status == "pending"
+            assert await db.scalar(select(KnowledgeBaseEntry)) is None
+        assert queued == []
         response = client.post(review_url, headers=editor, json=correction)
         assert response.json() == {"status": "confirmed", "memory_inserted": True}
+        assert len(queued) == 1
         assert (
             client.post(review_url, headers=editor, json=correction).status_code == 404
         )
         assert client.get("/hitl/stats", headers=editor).json()["confirmed"] == 1
+        assert client.post("/hitl/uncertain/reject/reject", headers=editor).json() == {
+            "status": "rejected"
+        }
+        assert client.get("/hitl/stats", headers=editor).json()["rejected"] == 1
+
+        location = {"latitude": 55.79, "longitude": 49.12, "hours": 4}
+        batch = client.post("/weather/batch", headers=headers, json=[location] * 50)
+        assert batch.status_code == 200 and len(batch.json()) == 50
+
+        async def one_slow_engine(*args: Any) -> dict[str, Any]:
+            engine = args[4]
+            if engine == "huggingface":
+                await asyncio.Event().wait()
+            return {"engine_used": engine, "critic_score": None}
+
+        with monkeypatch.context() as patch:
+            patch.setattr(routes, "ENSEMBLE_TIMEOUT", 0.02)
+            patch.setattr(routes, "explain", one_slow_engine)
+            compared = client.post(
+                "/weather/ensemble",
+                headers=headers,
+                json={**location, "engines": ["rules", "huggingface"]},
+            )
+        assert compared.status_code == 200
+        assert compared.json()["best"]["engine_used"] == "rules"
+        assert compared.json()["variants"][1]["error"]
+        assert compared.json()["warning"]
         import_url = "/weather-admin/glossary/import-csv"
         csv = {"file": ("terms.csv", "title,text\nснег,Видимость снижается\n".encode())}
         assert client.post(import_url, headers=headers, files=csv).status_code == 403
         assert client.post(import_url, headers=editor, files=csv).json()["added"] == 1
         assert client.post(import_url, headers=editor, files=csv).json()["added"] == 0
         endpoint = "/weather/forecast"
+        timeline = client.post(
+            "/weather/timeline", headers=headers, data=data, files=files
+        )
+        assert timeline.status_code == 200
+        payload = timeline.json()
+        assert payload["original"]
+        assert [frame["hours"] for frame in payload["frames"]] == list(range(1, 13))
+        assert all(frame["scene"]["snow_cm"] > 0 for frame in payload["frames"])
+        assert (
+            client.post(
+                endpoint,
+                headers=headers,
+                files=files,
+                data={
+                    **data,
+                    "image_engine": "ai",
+                    "expected_time": "2026-01-01T16:00:00Z",
+                },
+            ).status_code
+            == 409
+        )
+        generated = client.post(
+            endpoint,
+            headers=headers,
+            files=files,
+            data={
+                **data,
+                "image_engine": "ai",
+                "expected_time": "2026-01-01T15:00:00Z",
+            },
+        )
+        assert generated.status_code == 200
+        assert generated.json()["image_engine"] == "ai"
+        assert generated.json()["image"] != generated.json()["original"]
         assert client.post(endpoint, data=data, files=files).status_code == 401
         assert client.post(endpoint, headers=headers, data=data).status_code == 422
         first = client.post(endpoint, headers=headers, data=data, files=files)
@@ -119,7 +237,7 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
             client.get("/hitl/uncertain", headers=editor).json()["photos"][0]["id"]
             == photo["id"]
         )
-        url = f'/hitl/photos/{photo["id"]}'
+        url = f"/hitl/photos/{photo['id']}"
         assert client.get(f"{url}/image", headers=editor).content.startswith(
             b"\xff\xd8"
         )
@@ -140,7 +258,7 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         )
         assert multi.status_code == 200
         assert [row["hours"] for row in multi.json()] == [3, 6]
-        assert client.get(f'/weather/places/{photo["id"]}/image').status_code == 200
+        assert client.get(f"/weather/places/{photo['id']}/image").status_code == 200
         assert (
             client.post(
                 endpoint, headers=headers, data={"place_id": photo["id"]}

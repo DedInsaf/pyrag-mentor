@@ -1,5 +1,7 @@
 .git
 .venv
+.venv-weather
+.weather-models
 .idea
 .vscode
 __pycache__

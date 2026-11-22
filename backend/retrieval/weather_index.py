@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, cast
 from uuid import NAMESPACE_URL, uuid5
 
 from qdrant_client import AsyncQdrantClient, models
+from qdrant_client.http.exceptions import ApiException
 from rank_bm25 import BM25Okapi  # type: ignore[import-untyped]
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -73,6 +74,14 @@ class WeatherIndex:
         self.keys: tuple[str, ...] = ()
         self.bm25: Any = None
 
+    def lexical_ranking(self, query: str) -> list[tuple[str, float]]:
+        """Return the indexed entry IDs with their positive BM25 scores."""
+        if self.bm25 is None:
+            return []
+        scores = self.bm25.get_scores(tokens(query))
+        ranked = sorted(zip(self.keys, scores, strict=True), key=lambda hit: -hit[1])
+        return [(key, float(score)) for key, score in ranked if score > 0][:12]
+
     async def search(
         self, session: AsyncSession, query: str, hybrid: bool
     ) -> list[str]:
@@ -89,12 +98,7 @@ class WeatherIndex:
         if self.keys != keys or self.bm25 is None:
             self.bm25 = BM25Okapi([tokens(entry.content) for entry in entries])
             self.keys = keys
-        scores = self.bm25.get_scores(tokens(query))
-        lexical = [
-            keys[i]
-            for i in sorted(range(len(keys)), key=lambda i: scores[i], reverse=True)
-            if scores[i] > 0
-        ][:12]
+        lexical = [key for key, _ in self.lexical_ranking(query)]
         vector: list[str] = []
         url = os.getenv("WEATHER_QDRANT_URL")
         if hybrid and url:
@@ -127,27 +131,34 @@ async def reindex(session: AsyncSession, url: str) -> int:
             select(KnowledgeBaseEntry).where(KnowledgeBaseEntry.category == "weather")
         )
     ).all()
-    async with connect(url, request_timeout=20) as client:
-        if not await client.collection_exists(COLLECTION):
-            await client.create_collection(
-                COLLECTION,
-                vectors_config=models.VectorParams(
-                    size=384,
-                    distance=models.Distance.COSINE,
-                ),
-            )
-        for start in range(0, len(entries), 64):
-            batch = entries[start : start + 64]
-            vectors = await asyncio.to_thread(embed, [entry.content for entry in batch])
-            await client.upsert(
-                COLLECTION,
-                points=[
-                    models.PointStruct(
-                        id=point_id(entry.id),
-                        vector=vector,
-                        payload={"entry": entry.id},
-                    )
-                    for entry, vector in zip(batch, vectors, strict=True)
-                ],
-            )
-    return len(entries)
+    indexed = 0
+    try:
+        async with connect(url, request_timeout=20) as client:
+            if not await client.collection_exists(COLLECTION):
+                await client.create_collection(
+                    COLLECTION,
+                    vectors_config=models.VectorParams(
+                        size=384,
+                        distance=models.Distance.COSINE,
+                    ),
+                )
+            for start in range(0, len(entries), 64):
+                batch = entries[start : start + 64]
+                vectors = await asyncio.to_thread(
+                    embed, [entry.content for entry in batch]
+                )
+                await client.upsert(
+                    COLLECTION,
+                    points=[
+                        models.PointStruct(
+                            id=point_id(entry.id),
+                            vector=vector,
+                            payload={"entry": entry.id},
+                        )
+                        for entry, vector in zip(batch, vectors, strict=True)
+                    ],
+                )
+                indexed += len(batch)
+    except (ApiException, OSError, TimeoutError):
+        logger.warning("Qdrant index unavailable after %d writes; using BM25", indexed)
+    return indexed

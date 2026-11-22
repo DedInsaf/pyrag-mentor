@@ -29,6 +29,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        resolved_settings.check_jwt_secret()
         logger.info(
             "Starting %s version %s in %s mode",
             resolved_settings.project_name,

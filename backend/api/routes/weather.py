@@ -5,6 +5,7 @@ import base64
 import hashlib
 import logging
 import os
+from datetime import datetime
 from typing import Annotated, Any, Literal, cast
 
 import httpx
@@ -15,11 +16,12 @@ from fastapi import (
     File,
     Form,
     HTTPException,
+    Query,
     Response,
     UploadFile,
 )
 from PIL import Image
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -27,8 +29,12 @@ from backend.api.deps import CurrentUser, SessionDependency, require_editor
 from backend.api.routes.weather_admin import Entry, finish, insert_entries
 from backend.data.weather import (
     MAX_PHOTO,
+    ImageGenerationUnavailable,
+    Scene,
+    Weather,
     clean_photo,
     forecast,
+    forecast_hours,
     render_ai,
     render_preview,
 )
@@ -43,6 +49,39 @@ EditorUser = Annotated[User, Depends(require_editor)]
 Latitude = Annotated[float, Form(ge=-90, le=90)]
 Longitude = Annotated[float, Form(ge=-180, le=180)]
 Title = Annotated[str, Form(min_length=1, max_length=120)]
+GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
+ENSEMBLE_TIMEOUT = 90
+
+
+class CityMatch(BaseModel):
+    name: str
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    region: str | None = Field(default=None, validation_alias="admin1")
+    country: str | None = None
+
+
+CITY_MATCHES = TypeAdapter(list[CityMatch])
+
+
+@router.get("/weather/geocode", response_model=list[CityMatch])
+async def geocode(
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+) -> list[CityMatch]:
+    """Resolve the shooting location without requiring manual coordinates."""
+    if len(q.strip()) < 2:
+        return []
+    try:
+        async with httpx.AsyncClient(timeout=7.0) as client:
+            response = await client.get(
+                GEOCODING_URL, params={"name": q.strip(), "language": "ru", "count": 6}
+            )
+            response.raise_for_status()
+        return CITY_MATCHES.validate_python(response.json().get("results", []))
+    except (httpx.HTTPError, ValueError, AttributeError) as exc:
+        raise HTTPException(
+            502, "Поиск города недоступен. Можно ввести координаты вручную."
+        ) from exc
 
 
 async def read_photo(file: UploadFile) -> bytes:
@@ -142,6 +181,72 @@ async def contributions(user: CurrentUser, db: SessionDependency) -> dict[str, A
     }
 
 
+async def forecast_photo(
+    db: SessionDependency,
+    file: UploadFile | None,
+    place_id: str | None,
+    latitude: float | None,
+    longitude: float | None,
+    title: str,
+) -> tuple[bytes, str, float, float]:
+    if bool(file) == bool(place_id):
+        raise HTTPException(422, "Выберите одно фото или место из каталога")
+    if file is not None:
+        if latitude is None or longitude is None:
+            raise HTTPException(422, "Укажите координаты места съёмки")
+        return await read_photo(file), title, latitude, longitude
+    place = await db.get(PlacePhoto, place_id)
+    if place is None or place.status != "approved":
+        raise HTTPException(404, "Место не найдено")
+    return place.content, place.title, place.latitude, place.longitude
+
+
+class TimelineFrame(BaseModel):
+    hours: int
+    forecast: Weather
+    condition: str
+    scene: Scene
+
+
+class Timeline(BaseModel):
+    title: str
+    original: str
+    frames: list[TimelineFrame]
+
+
+@router.post("/weather/timeline")
+async def timeline(
+    user: CurrentUser,
+    db: SessionDependency,
+    latitude: Annotated[float | None, Form(ge=-90, le=90)] = None,
+    longitude: Annotated[float | None, Form(ge=-180, le=180)] = None,
+    title: Title = "Локация",
+    file: Annotated[UploadFile | None, File()] = None,
+    place_id: Annotated[str | None, Form()] = None,
+) -> Timeline:
+    image, title, lat, lon = await forecast_photo(
+        db, file, place_id, latitude, longitude, title
+    )
+    hours = list(range(1, 13))
+    try:
+        forecasts = await forecast_hours(lat, lon, hours)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(502, "Погодный сервис временно недоступен") from exc
+    return Timeline(
+        title=title,
+        original=base64.b64encode(image).decode(),
+        frames=[
+            TimelineFrame(
+                hours=hour,
+                forecast=point,
+                condition=point.scene_condition,
+                scene=point.scene,
+            )
+            for hour, point in zip(hours, forecasts, strict=True)
+        ],
+    )
+
+
 @router.post("/weather/forecast")
 async def visualize(
     user: CurrentUser,
@@ -156,41 +261,38 @@ async def visualize(
     mode: Annotated[Mode | None, Form()] = None,
     engine: Annotated[Engine, Form()] = "rules",
     strict_engine: Annotated[bool, Form()] = False,
+    expected_time: Annotated[datetime | None, Form()] = None,
 ) -> dict[str, Any]:
-    if bool(file) == bool(place_id):
-        raise HTTPException(422, "Выберите одно фото или место из каталога")
-    if file is not None:
-        if latitude is None or longitude is None:
-            raise HTTPException(422, "Укажите координаты места съёмки")
-        image = await read_photo(file)
-    else:
-        place = await db.get(PlacePhoto, place_id)
-        if place is None or place.status != "approved":
-            raise HTTPException(404, "Место не найдено")
-        image, title, latitude, longitude = (
-            place.content,
-            place.title,
-            place.latitude,
-            place.longitude,
-        )
+    image, title, latitude, longitude = await forecast_photo(
+        db, file, place_id, latitude, longitude, title
+    )
     selected = mode or os.getenv("EVAL_MODE", "full")
     from backend.services.weather import MODES
 
     if selected not in MODES:
         raise HTTPException(422, "Неизвестный режим")
     try:
-        weather = await forecast(latitude, longitude, hours)
+        if image_engine == "ai":
+            recent = await forecast_hours(
+                latitude, longitude, list(range(max(1, hours - 2), hours + 1))
+            )
+            weather = recent[-1]
+        else:
+            weather = await forecast(latitude, longitude, hours)
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise HTTPException(502, "Погодный сервис временно недоступен") from exc
+    if expected_time is not None and weather.time != expected_time:
+        raise HTTPException(409, "Час прогноза изменился. Обновите шкалу времени.")
     try:
-        render = render_ai if image_engine == "ai" else render_preview
-        result = await asyncio.to_thread(render, image, weather)
+        if image_engine == "ai":
+            result = await asyncio.to_thread(render_ai, image, weather, recent)
+        else:
+            result = await asyncio.to_thread(render_preview, image, weather)
+    except ImageGenerationUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
     except Exception as exc:
         logger.warning("Weather image rendering failed: %s", type(exc).__name__)
-        raise HTTPException(
-            503,
-            "Обработка фото недоступна. Проверьте настройки или выберите визуализацию.",
-        ) from exc
+        raise HTTPException(503, "Не удалось обработать фото.") from exc
     try:
         details = await explain(
             db, weather, title, cast(Mode, selected), engine, strict_engine
@@ -399,7 +501,7 @@ async def ensemble(item: EnsembleLocation, user: CurrentUser) -> dict[str, Any]:
     async def candidate(engine: Engine) -> dict[str, Any]:
         async with AsyncSessionLocal() as session:
             try:
-                async with asyncio.timeout(90):
+                async with asyncio.timeout(ENSEMBLE_TIMEOUT):
                     return await explain(
                         session, weather, item.title, "full", engine, True
                     )

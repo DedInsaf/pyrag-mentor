@@ -19,7 +19,7 @@ def call(method, path, **kwargs):
     )
     try:
         response = httpx.request(
-            method, API + path, headers=headers, timeout=180, **kwargs
+            method, API + path, headers=headers, timeout=315, **kwargs
         )
         if not response.is_success:
             detail = response.json().get("detail", f"Ошибка {response.status_code}")
@@ -108,23 +108,28 @@ if page in ("Прогноз по фото", "Сравнение режимов")
             "На главной странице можно подставить геолокацию."
         )
     hours = st.slider("Через сколько часов", 1, 48, 3)
-    ai = st.checkbox("AI-редактирование (фото отправится в Hugging Face / fal.ai)")
-    engine = st.selectbox(
-        "Текстовое описание", ["rules", "auto", "yandexgpt", "huggingface"]
-    )
-    mode = st.selectbox(
-        "Режим",
-        [
-            "full",
-            "baseline",
-            "glossary",
-            "tm",
-            "tm_hybrid",
-            "agents_only",
-            "tm_hybrid_critic",
-            "tm_hybrid_editor",
-        ],
-    )
+    engine, mode = "rules", "full"
+    with st.expander("Способ обработки фото"):
+        ai = st.checkbox("AI-редактирование")
+        if ai:
+            st.caption("Фото обрабатывается локальной моделью на сервере.")
+    if page == "Сравнение режимов":
+        engine = st.selectbox(
+            "Текстовый движок", ["rules", "auto", "yandexgpt", "huggingface"]
+        )
+        mode = st.selectbox(
+            "Режим",
+            [
+                "full",
+                "baseline",
+                "glossary",
+                "tm",
+                "tm_hybrid",
+                "agents_only",
+                "tm_hybrid_critic",
+                "tm_hybrid_editor",
+            ],
+        )
     if st.button("Показать прогноз", type="primary"):
         if not place and not photo:
             st.warning("Выберите место или загрузите фото.")

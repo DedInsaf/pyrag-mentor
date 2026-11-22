@@ -60,8 +60,11 @@ async def test_vector_upsert_and_lexical_fallback(
             assert (await client.count(search.COLLECTION)).count == 5
             index = search.WeatherIndex()
             assert len(await index.search(db, "гроза", hybrid=True)) == 4
+            ((entry_id, score),) = index.lexical_ranking("гроза")
+            assert entry_id == "0" and score > 0
             monkeypatch.setattr(search, "connect", offline)
             assert await index.search(db, "гроза", hybrid=True) == ["гроза"]
+            assert await search.reindex(db, "test") == 0
     finally:
         await client.close()
         await engine.dispose()

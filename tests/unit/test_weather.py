@@ -53,6 +53,20 @@ def test_upload_cleaning_and_limit(monkeypatch: pytest.MonkeyPatch) -> None:
         weather.clean_photo(buffer.getvalue())
 
 
+def test_rain_and_snow_appear_on_a_flat_photo() -> None:
+    photo = weather.jpeg(Image.new("RGB", (320, 240), "#4e6579"))
+    forecast = sample(63).model_copy(
+        update={"rain": 5, "snowfall": 0.7, "precipitation": 6, "wind_speed_10m": 32}
+    )
+    assert forecast.scene_condition == "Дождь со снегом"
+    assert forecast.scene.rain_mm == 5
+    assert forecast.scene.snow_cm == 0.7
+    with Image.open(io.BytesIO(weather.render_preview(photo, forecast))) as result:
+        minimum, maximum = result.convert("L").getextrema()
+    assert isinstance(minimum, int) and isinstance(maximum, int)
+    assert maximum - minimum > 55
+
+
 def test_rank_fusion() -> None:
     assert tokens("КАЗАНЬ, дождь!") == ["казань", "дождь"]
     assert point_id("a") == point_id("a")
@@ -68,7 +82,11 @@ async def test_forecast_uses_selected_utc_hour(monkeypatch: pytest.MonkeyPatch) 
 
     client = httpx.AsyncClient
 
+    calls = 0
+
     def respond(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
         assert request.url.params["latitude"] == "55.79"
         assert request.url.params["timeformat"] == "unixtime"
         hour = int(Clock(2026, 1, 1, 18, tzinfo=UTC).timestamp())
@@ -83,6 +101,10 @@ async def test_forecast_uses_selected_utc_hour(monkeypatch: pytest.MonkeyPatch) 
                     "weather_code": [0, 63],
                     "cloud_cover": [20, 40],
                     "is_day": [1, 0],
+                    "rain": [0, 1.5],
+                    "snowfall": [0, 0],
+                    "wind_speed_10m": [7, 23],
+                    "wind_direction_10m": [160, 280],
                 }
             },
         )
@@ -93,7 +115,12 @@ async def test_forecast_uses_selected_utc_hour(monkeypatch: pytest.MonkeyPatch) 
         "AsyncClient",
         lambda **kw: client(transport=httpx.MockTransport(respond), **kw),
     )
-    result = await weather.forecast(55.79, 49.12, 3)
+    before, result = await weather.forecast_hours(55.79, 49.12, [2, 3])
+    assert calls == 1
+    assert before.temperature_2m == 5
+    assert before.scene.rain_mm == 0
     assert result.temperature_2m == 6
     assert result.condition == "дождь"
     assert not result.is_day
+    assert result.scene.rain_mm == 1.5
+    assert result.wind_speed_10m == 23

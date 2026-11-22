@@ -51,6 +51,10 @@ def test_is_improvement_rejects_regressions() -> None:
         {"critic_score": 8.0, "validation_passed": True},
         {"critic_score": 8.0, "validation_passed": False},
     )
+    assert not Supervisor._is_improvement(
+        {"critic_score": 8.0, "validation_passed": True},
+        {"critic_score": 9.0, "validation_passed": False},
+    )
 
 
 def test_is_improvement_accepts_score_or_validation_gain() -> None:

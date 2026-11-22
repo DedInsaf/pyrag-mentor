@@ -1,8 +1,10 @@
 # Погода в кадре
 
-Загрузите фото улицы или выберите снимок из каталога и задайте горизонт от 1 до 48 часов.
-Сервис показывает почасовой прогноз и визуализацию того же места. Можно разрешить
-геолокацию или ввести координаты съёмки вручную. Авторы одобренных фото получают
+Загрузите фото улицы или выберите снимок из каталога. Укажите время и нажмите
+«Сгенерировать вид улицы». Сервис показывает прогноз для выбранного часа и
+запрашивает нейросетевое редактирование исходного фото. В разделе «Другие часы
+прогноза» можно прокрутить шкалу ближайших 12 часов. Можно разрешить
+геолокацию, найти город по названию или ввести координаты съёмки вручную. Авторы одобренных фото получают
 10 баллов за снимок. Фотографии из личного прогноза в каталог не попадают.
 
 ## Запуск на macOS
@@ -11,11 +13,13 @@
 
 ```bash
 poetry install
+cp -n .env.example .env
 poetry run python run.py
 ```
 
 Откройте [главную страницу](http://127.0.0.1:8000/), зарегистрируйтесь, загрузите
-JPEG/PNG/WebP до 8 МБ и получите прогноз. В другом терминале запустите кабинет:
+JPEG/PNG/WebP до 8 МБ и получите прогноз. Свои фото и статусы модерации доступны
+на вкладке «Мои фото». Для проверки расширенных сценариев курса в другом терминале запустите кабинет:
 
 ```bash
 poetry run streamlit run streamlit_app/app.py --server.port 8501
@@ -30,28 +34,57 @@ poetry run streamlit run streamlit_app/app.py --server.port 8501
 poetry run python -m scripts.weather_role editor@example.org editor
 ```
 
-Для базового сценария достаточно SQLite, сетевого доступа к Open-Meteo и
-локального режима обработки фото. Для текстового движка YandexGPT заполните
-`YANDEX_API_KEY` и `YANDEX_FOLDER_ID` в локальном `.env`. Для AI-редактирования
-изображения заполните `HF_TOKEN` с доступом к Inference Providers. При выборе
-этого режима фотография передаётся Hugging Face / fal.ai. Hugging Face для
-текстовых задач загружает отдельную модель Transformers локально.
+Для базового сценария достаточно SQLite и сетевого доступа к Open-Meteo.
+Бесплатный текстовый движок `huggingface` запускает модель Transformers локально.
+Движок YandexGPT доступен при отдельной настройке ключа и каталога.
+
+## Бесплатное нейросетевое редактирование на Mac
+
+На Mac с Apple Silicon и macOS 15+ нейросетевой кадр обрабатывается локально
+через MFLUX и FLUX.2 Klein 4B Q4. Для редактирования не нужен `HF_TOKEN`.
+Hugging Face используется один раз для бесплатной загрузки открытых весов
+(около 4,6 ГБ). Фото обрабатывается без сети.
+
+```bash
+poetry run python -m venv .venv-weather
+.venv-weather/bin/python -m pip install mflux==0.24.0
+HF_HUB_DISABLE_IMPLICIT_TOKEN=1 .venv-weather/bin/hf download mflux-community/flux2-klein-4b-mflux-q4 --local-dir .weather-models/flux2-klein-4b-q4
+poetry run python run.py
+```
+
+Откройте главную страницу, выберите фото, город и время, затем нажмите
+«Сгенерировать вид улицы». При ошибке генерации исходник и быстрый просмотр
+доступны в отдельных режимах. Локальный AI-режим запускайте на Mac напрямую.
+В Linux-контейнере доступен быстрый просмотр.
 
 ## Docker
 
 ```bash
 cp -n infrastructure/.env.example infrastructure/.env
-docker compose -f infrastructure/docker-compose.yml up --build -d
-docker compose -f infrastructure/docker-compose.yml ps
+```
+
+Задайте собственный `JWT_SECRET_KEY` в `infrastructure/.env`. Значение можно
+сгенерировать командой `openssl rand -hex 32`. При `DEBUG=false` приложение
+отклоняет стандартные значения и секреты короче 32 байт.
+
+```bash
+docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml up --build -d
+docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml ps
 curl -f http://127.0.0.1:8080/health
-docker compose -f infrastructure/docker-compose.yml exec app python -m scripts.weather_data import
-docker compose -f infrastructure/docker-compose.yml exec worker celery -A backend.worker.celery_app:app call weather.index
+docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml exec app python -m scripts.weather_data import
+docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml exec app celery -A backend.worker.celery_app:app call weather.index
 ```
 
 Nginx слушает порт 8080, FastAPI — 8000, Streamlit — 8501. База PostgreSQL,
 Redis и Qdrant хранят данные в отдельных томах. Векторная модель при первой
 индексации загружается с Hugging Face. Значения паролей в шаблоне предназначены
 для разработки, настоящие ключи хранятся в игнорируемых Git файлах `.env`.
+
+## Команда
+
+Перед сдачей укажите участников и зоны ответственности. Для распределения
+работы можно использовать направления «интерфейс и фото», «API и данные»,
+«агенты и поиск», «инфраструктура и тестирование».
 
 ## Архитектура и ограничения
 
@@ -61,12 +94,15 @@ Validator, Critic, Editor под управлением Supervisor. Модера
 ответ, после чего он становится доступен поиску. Celery обслуживает индексацию,
 очистку кэша, пакетные прогнозы, оценку и статистику.
 
-Локальная визуализация меняет свет, цвет и атмосферные эффекты. AI-режим
-просит модель сохранить ракурс, однако детали могут измениться. Обе картинки
-показывают возможный вид места. Архивные данные используются в текстовом
+Веб-шкала получает все 12 часов одним запросом. Дождь и снег меняются по объёму
+осадков, туман — по видимости, а ветер меняет наклон и движение частиц. Для
+приблизительного эффекта качания можно указать крону на снимке. По запросу
+нейросеть создаёт отдельный кадр выбранного часа. Она старается сохранить
+ракурс, но детали могут измениться. Архивные данные используются в текстовом
 контексте. Для метрик изображений понадобится корпус снимков того же ракурса
 с подтверждённым временем и погодой.
 
 Источники и лицензии описаны в [паспорте данных](data/import/README.md).
-Команды и ожидаемые результаты по этапам приведены в [инструкции проверки](docs/verification.md).
+Команды, порядок показа и бесплатное демо агентов приведены в [инструкции для защиты](docs/verification.md).
+Фактическое состояние и отличия от методичек перечислены в [аудите требований](docs/requirements-audit.md).
 Первоначальное описание шагов 1–5 сохранено в [архиве проекта](docs/python-mentor-stage-1-5.md).

@@ -1,0 +1,902 @@
+[
+  {
+    "time": "2024-03-05T08:00",
+    "city": "Москва",
+    "temperature": -7.3,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-7.3 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-06T20:00",
+    "city": "Москва",
+    "temperature": -8.3,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-8.3 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-09T01:00",
+    "city": "Москва",
+    "temperature": -6.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-6.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-02T01:00",
+    "city": "Москва",
+    "temperature": -2.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-2.5 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-25T09:00",
+    "city": "Москва",
+    "temperature": -0.3,
+    "code": 71,
+    "precipitation": 0.1,
+    "question": "Москва слабый снег",
+    "reference": "-0.3 °C, слабый снег, осадки 0.1 мм"
+  },
+  {
+    "time": "2024-03-21T01:00",
+    "city": "Москва",
+    "temperature": -6.5,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-6.5 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-03T00:00",
+    "city": "Москва",
+    "temperature": -3.1,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-3.1 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-09T14:00",
+    "city": "Москва",
+    "temperature": -4.1,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-4.1 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-05T04:00",
+    "city": "Москва",
+    "temperature": -2.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-2.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-02T08:00",
+    "city": "Москва",
+    "temperature": -1.7,
+    "code": 73,
+    "precipitation": 0.4,
+    "question": "Москва снег",
+    "reference": "-1.7 °C, снег, осадки 0.4 мм"
+  },
+  {
+    "time": "2024-02-17T13:00",
+    "city": "Москва",
+    "temperature": -4.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-4.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-14T02:00",
+    "city": "Москва",
+    "temperature": -13.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-13.5 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-09T21:00",
+    "city": "Москва",
+    "temperature": -14.9,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-14.9 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-16T22:00",
+    "city": "Москва",
+    "temperature": -8.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-8.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-30T03:00",
+    "city": "Москва",
+    "temperature": 2.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "2.5 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-16T14:00",
+    "city": "Москва",
+    "temperature": -8.4,
+    "code": 73,
+    "precipitation": 0.3,
+    "question": "Москва снег",
+    "reference": "-8.4 °C, снег, осадки 0.3 мм"
+  },
+  {
+    "time": "2024-03-28T04:00",
+    "city": "Москва",
+    "temperature": -6.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-6.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-30T20:00",
+    "city": "Москва",
+    "temperature": 5.7,
+    "code": 51,
+    "precipitation": 0.2,
+    "question": "Москва слабая морось",
+    "reference": "5.7 °C, слабая морось, осадки 0.2 мм"
+  },
+  {
+    "time": "2024-03-27T20:00",
+    "city": "Москва",
+    "temperature": 2.2,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "2.2 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-16T21:00",
+    "city": "Москва",
+    "temperature": -8.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-8.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-26T00:00",
+    "city": "Москва",
+    "temperature": -5.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-5.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-20T07:00",
+    "city": "Москва",
+    "temperature": -9.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-9.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-21T02:00",
+    "city": "Москва",
+    "temperature": -11.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-11.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-18T02:00",
+    "city": "Москва",
+    "temperature": 0.3,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "0.3 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-07T14:00",
+    "city": "Москва",
+    "temperature": -0.3,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-0.3 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-16T06:00",
+    "city": "Москва",
+    "temperature": -10.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-10.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-13T14:00",
+    "city": "Москва",
+    "temperature": 1.5,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "1.5 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-05T11:00",
+    "city": "Москва",
+    "temperature": -6.9,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-6.9 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-08T13:00",
+    "city": "Москва",
+    "temperature": -15.8,
+    "code": 2,
+    "precipitation": 0.0,
+    "question": "Москва переменная облачность",
+    "reference": "-15.8 °C, переменная облачность, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-01T04:00",
+    "city": "Москва",
+    "temperature": -1.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-1.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-18T19:00",
+    "city": "Москва",
+    "temperature": -4.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-4.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-28T03:00",
+    "city": "Москва",
+    "temperature": -5.9,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-5.9 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-19T22:00",
+    "city": "Москва",
+    "temperature": -7.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-7.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-18T18:00",
+    "city": "Москва",
+    "temperature": 1.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "1.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-06T23:00",
+    "city": "Москва",
+    "temperature": -14.4,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "-14.4 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-27T11:00",
+    "city": "Москва",
+    "temperature": -2.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-2.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-05T17:00",
+    "city": "Москва",
+    "temperature": -2.2,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-2.2 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-08T20:00",
+    "city": "Москва",
+    "temperature": -3.3,
+    "code": 71,
+    "precipitation": 0.1,
+    "question": "Москва слабый снег",
+    "reference": "-3.3 °C, слабый снег, осадки 0.1 мм"
+  },
+  {
+    "time": "2024-03-21T14:00",
+    "city": "Москва",
+    "temperature": 2.7,
+    "code": 2,
+    "precipitation": 0.0,
+    "question": "Москва переменная облачность",
+    "reference": "2.7 °C, переменная облачность, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-02T10:00",
+    "city": "Москва",
+    "temperature": -1.0,
+    "code": 71,
+    "precipitation": 0.1,
+    "question": "Москва слабый снег",
+    "reference": "-1.0 °C, слабый снег, осадки 0.1 мм"
+  },
+  {
+    "time": "2024-02-23T22:00",
+    "city": "Москва",
+    "temperature": 0.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "0.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-21T05:00",
+    "city": "Москва",
+    "temperature": -11.3,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "-11.3 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-05T03:00",
+    "city": "Москва",
+    "temperature": -3.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-3.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-03T18:00",
+    "city": "Москва",
+    "temperature": -1.1,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-1.1 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-25T20:00",
+    "city": "Москва",
+    "temperature": -1.0,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-1.0 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-01T09:00",
+    "city": "Москва",
+    "temperature": 0.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "0.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-15T15:00",
+    "city": "Москва",
+    "temperature": 3.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "3.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-21T02:00",
+    "city": "Москва",
+    "temperature": -7.3,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-7.3 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-06T23:00",
+    "city": "Москва",
+    "temperature": -11.8,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "-11.8 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-02T13:00",
+    "city": "Москва",
+    "temperature": -1.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-1.5 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-26T02:00",
+    "city": "Москва",
+    "temperature": -2.1,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-2.1 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-05T03:00",
+    "city": "Москва",
+    "temperature": -8.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-8.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-13T18:00",
+    "city": "Москва",
+    "temperature": -1.1,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-1.1 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-06T14:00",
+    "city": "Москва",
+    "temperature": -3.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-3.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-23T01:00",
+    "city": "Москва",
+    "temperature": 1.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "1.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-10T04:00",
+    "city": "Москва",
+    "temperature": -10.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-10.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-15T05:00",
+    "city": "Москва",
+    "temperature": -12.3,
+    "code": 73,
+    "precipitation": 0.6,
+    "question": "Москва снег",
+    "reference": "-12.3 °C, снег, осадки 0.6 мм"
+  },
+  {
+    "time": "2024-03-11T17:00",
+    "city": "Москва",
+    "temperature": 0.9,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "0.9 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-17T05:00",
+    "city": "Москва",
+    "temperature": -4.8,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-4.8 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-06T13:00",
+    "city": "Москва",
+    "temperature": -3.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-3.5 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-01T21:00",
+    "city": "Москва",
+    "temperature": -1.1,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-1.1 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-29T04:00",
+    "city": "Москва",
+    "temperature": 1.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "1.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-28T09:00",
+    "city": "Москва",
+    "temperature": -0.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-0.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-23T03:00",
+    "city": "Москва",
+    "temperature": -2.4,
+    "code": 71,
+    "precipitation": 0.1,
+    "question": "Москва слабый снег",
+    "reference": "-2.4 °C, слабый снег, осадки 0.1 мм"
+  },
+  {
+    "time": "2024-02-04T08:00",
+    "city": "Москва",
+    "temperature": 1.0,
+    "code": 73,
+    "precipitation": 0.4,
+    "question": "Москва снег",
+    "reference": "1.0 °C, снег, осадки 0.4 мм"
+  },
+  {
+    "time": "2024-02-01T11:00",
+    "city": "Москва",
+    "temperature": 1.1,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "1.1 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-06T12:00",
+    "city": "Москва",
+    "temperature": -3.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-3.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-01T15:00",
+    "city": "Москва",
+    "temperature": 1.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "1.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-22T18:00",
+    "city": "Москва",
+    "temperature": -3.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-3.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-31T18:00",
+    "city": "Москва",
+    "temperature": 12.8,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "12.8 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-13T02:00",
+    "city": "Москва",
+    "temperature": -10.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-10.5 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-10T14:00",
+    "city": "Москва",
+    "temperature": -4.4,
+    "code": 2,
+    "precipitation": 0.0,
+    "question": "Москва переменная облачность",
+    "reference": "-4.4 °C, переменная облачность, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-04T19:00",
+    "city": "Москва",
+    "temperature": -0.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-0.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-20T14:00",
+    "city": "Москва",
+    "temperature": -0.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-0.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-09T13:00",
+    "city": "Москва",
+    "temperature": -4.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-4.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-24T04:00",
+    "city": "Москва",
+    "temperature": -1.6,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-1.6 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-05T06:00",
+    "city": "Москва",
+    "temperature": -11.2,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-11.2 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-13T09:00",
+    "city": "Москва",
+    "temperature": -5.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-5.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-06T06:00",
+    "city": "Москва",
+    "temperature": -8.9,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "-8.9 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-08T16:00",
+    "city": "Москва",
+    "temperature": -12.8,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-12.8 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-12T09:00",
+    "city": "Москва",
+    "temperature": -3.1,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "-3.1 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-14T03:00",
+    "city": "Москва",
+    "temperature": -13.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-13.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-17T18:00",
+    "city": "Москва",
+    "temperature": -3.6,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-3.6 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-16T15:00",
+    "city": "Москва",
+    "temperature": 4.2,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "4.2 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-27T03:00",
+    "city": "Москва",
+    "temperature": -4.7,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-4.7 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-15T11:00",
+    "city": "Москва",
+    "temperature": -13.0,
+    "code": 73,
+    "precipitation": 0.7,
+    "question": "Москва снег",
+    "reference": "-13.0 °C, снег, осадки 0.7 мм"
+  },
+  {
+    "time": "2024-02-16T13:00",
+    "city": "Москва",
+    "temperature": -8.7,
+    "code": 73,
+    "precipitation": 0.3,
+    "question": "Москва снег",
+    "reference": "-8.7 °C, снег, осадки 0.3 мм"
+  },
+  {
+    "time": "2024-02-25T02:00",
+    "city": "Москва",
+    "temperature": 0.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "0.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-13T13:00",
+    "city": "Москва",
+    "temperature": 1.2,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "1.2 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-29T21:00",
+    "city": "Москва",
+    "temperature": 3.2,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "3.2 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-31T23:00",
+    "city": "Москва",
+    "temperature": 6.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "6.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-03T16:00",
+    "city": "Москва",
+    "temperature": 1.5,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "1.5 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-05T01:00",
+    "city": "Москва",
+    "temperature": -6.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-6.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-02T18:00",
+    "city": "Москва",
+    "temperature": -1.1,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-1.1 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-26T10:00",
+    "city": "Москва",
+    "temperature": 0.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "0.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-13T19:00",
+    "city": "Москва",
+    "temperature": -2.7,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-2.7 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-16T01:00",
+    "city": "Москва",
+    "temperature": -9.9,
+    "code": 71,
+    "precipitation": 0.1,
+    "question": "Москва слабый снег",
+    "reference": "-9.9 °C, слабый снег, осадки 0.1 мм"
+  },
+  {
+    "time": "2024-02-08T19:00",
+    "city": "Москва",
+    "temperature": -15.0,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Москва ясно",
+    "reference": "-15.0 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-03T01:00",
+    "city": "Москва",
+    "temperature": -5.1,
+    "code": 1,
+    "precipitation": 0.0,
+    "question": "Москва малооблачно",
+    "reference": "-5.1 °C, малооблачно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-21T14:00",
+    "city": "Москва",
+    "temperature": -4.5,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Москва пасмурно",
+    "reference": "-4.5 °C, пасмурно, осадки 0.0 мм"
+  }
+]

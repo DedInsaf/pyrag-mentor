@@ -91,6 +91,8 @@ class Supervisor:
     def _is_improvement(previous: AgentState, current: AgentState) -> bool:
         if current.get("critic_failed"):
             return False
+        if previous.get("validation_passed") and not current.get("validation_passed"):
+            return False
         previous_score = previous.get("critic_score")
         current_score = current.get("critic_score")
         if current_score is None and previous_score is not None:
@@ -104,8 +106,6 @@ class Supervisor:
                 return False
         if current.get("validation_passed") and not previous.get("validation_passed"):
             return True
-        if previous.get("validation_passed") and not current.get("validation_passed"):
-            return False
         return False
 
     @classmethod

@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.core.config import Settings, get_settings
 from backend.core.constants import APP_VERSION
 from backend.db.session import get_async_session
+from backend.utils.hf_llm import text_model_is_cached
 
 router = APIRouter(tags=["service"])
 DatabaseSession = Annotated[AsyncSession, Depends(get_async_session)]
@@ -81,9 +82,14 @@ async def health(
                 ),
             )
         )
-        if any(not service.healthy for service in services.values()):
-            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-            health_status = "unhealthy"
+    if settings.weather_health_llm == "huggingface":
+        cached = await asyncio.to_thread(text_model_is_cached, settings.hf_model)
+        services["llm"] = DatabaseHealth(
+            healthy=cached, error=None if cached else "LocalTextModelNotCached"
+        )
+    if any(not service.healthy for service in services.values()):
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        health_status = "unhealthy"
     return HealthResponse(
         status=health_status,
         project=settings.project_name,

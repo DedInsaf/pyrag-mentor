@@ -1,0 +1,92 @@
+[
+  {
+    "time": "2024-03-05T08:00",
+    "city": "Казань",
+    "temperature": -6.4,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-6.4 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-06T20:00",
+    "city": "Казань",
+    "temperature": -10.9,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-10.9 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-09T01:00",
+    "city": "Казань",
+    "temperature": -9.8,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-9.8 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-02T01:00",
+    "city": "Казань",
+    "temperature": -6.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-6.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-25T09:00",
+    "city": "Казань",
+    "temperature": -12.3,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-12.3 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-21T01:00",
+    "city": "Казань",
+    "temperature": -4.6,
+    "code": 0,
+    "precipitation": 0.0,
+    "question": "Казань ясно",
+    "reference": "-4.6 °C, ясно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-03T00:00",
+    "city": "Казань",
+    "temperature": -8.1,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-8.1 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-03-09T14:00",
+    "city": "Казань",
+    "temperature": -2.3,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-2.3 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-05T04:00",
+    "city": "Казань",
+    "temperature": -3.7,
+    "code": 3,
+    "precipitation": 0.0,
+    "question": "Казань пасмурно",
+    "reference": "-3.7 °C, пасмурно, осадки 0.0 мм"
+  },
+  {
+    "time": "2024-02-02T08:00",
+    "city": "Казань",
+    "temperature": -4.4,
+    "code": 71,
+    "precipitation": 0.1,
+    "question": "Казань слабый снег",
+    "reference": "-4.4 °C, слабый снег, осадки 0.1 мм"
+  }
+]

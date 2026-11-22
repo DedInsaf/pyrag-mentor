@@ -24,17 +24,21 @@ services:
       API_PORT: 8000
       DEBUG: "false"
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-pyrag_user}:${POSTGRES_PASSWORD:-pyrag_local_password}@db:5432/${POSTGRES_DB:-pyrag_db}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-docker-development-secret-change-me}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set a random JWT_SECRET_KEY in infrastructure/.env}
       LLM_PROVIDER: yandexgpt
       YANDEX_API_KEY: ${YANDEX_API_KEY:-}
       YANDEX_FOLDER_ID: ${YANDEX_FOLDER_ID:-}
       HF_TOKEN: ${HF_TOKEN:-}
       HF_MODEL: ${HF_MODEL:-Qwen/Qwen2.5-0.5B-Instruct}
+      WEATHER_HEALTH_LLM: ${WEATHER_HEALTH_LLM:-disabled}
+      HF_HOME: /app/model-cache
       REDIS_URL: redis://redis:6379/0
       WEATHER_QDRANT_URL: http://qdrant:6333
       WEATHER_CHECK_SERVICES: "true"
     ports:
       - "8000:8000"
+    volumes:
+      - huggingface_cache:/app/model-cache
     depends_on:
       db:
         condition: service_healthy
@@ -64,7 +68,7 @@ services:
       - redis_data:/data
 
   qdrant:
-    image: qdrant/qdrant:v1.15.5
+    image: qdrant/qdrant:v1.19.1
     volumes:
       - qdrant_data:/qdrant/storage
 
@@ -114,3 +118,4 @@ volumes:
   pyrag_postgres_data:
   redis_data:
   qdrant_data:
+  huggingface_cache:

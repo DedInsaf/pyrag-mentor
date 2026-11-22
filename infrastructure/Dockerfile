@@ -21,12 +21,13 @@ COPY --from=builder /app/.venv /app/.venv
 COPY backend ./backend
 COPY frontend ./frontend
 COPY streamlit_app ./streamlit_app
+COPY .streamlit ./.streamlit
 COPY scripts ./scripts
 COPY run.py ./run.py
 
 RUN useradd --create-home --uid 10001 appuser \
-    && mkdir -p /app/logs \
-    && chown -R appuser:appuser /app
+    && mkdir -p /app/logs /app/model-cache \
+    && chown appuser:appuser /app/logs /app/model-cache
 USER appuser
 
 EXPOSE 8000

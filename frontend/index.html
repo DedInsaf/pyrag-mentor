@@ -1,135 +1,212 @@
 <!doctype html>
 <html lang="ru">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Визуальный прогноз погоды по фотографии">
-    <title>Погода в кадре</title>
-    <link rel="stylesheet" href="/static/styles.css">
-    <script src="/static/app.js" defer></script>
-  </head>
-  <body>
-    <div class="background-orb orb-one"></div>
-    <div class="background-orb orb-two"></div>
-
-    <header class="site-header">
-      <a class="brand" href="/" aria-label="Погода в кадре — главная">
-        <span class="brand-mark" aria-hidden="true">☁</span>
-        <span>
-          <strong>Погода в кадре</strong>
-          <small>Визуальный прогноз по фотографии</small>
-        </span>
-      </a>
-      <div class="server-status" id="server-status" aria-live="polite">
-        <span class="status-dot"></span>
-        <span>Проверяем сервер…</span>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Прогноз погоды с визуализацией по фотографии места">
+  <meta name="theme-color" content="#eef5fc">
+  <title>Погода в кадре</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="#forecast"><span class="brand-icon" aria-hidden="true">☀</span>Погода в кадре</a>
+      <nav aria-label="Разделы" class="nav">
+        <a href="#forecast" data-nav="forecast" aria-current="page">Прогноз</a>
+        <a href="#catalog" data-nav="catalog">Каталог мест</a>
+        <a href="#contributions" data-nav="contributions">Мои фото</a>
+      </nav>
+      <div class="account">
+        <button id="sign-in" class="button small secondary" type="button">Войти</button>
+        <details id="account-menu" hidden>
+          <summary id="account-name"></summary>
+          <div class="account-popover">
+            <p id="account-email" class="muted"></p>
+            <button id="sign-out" class="button secondary" type="button">Выйти</button>
+          </div>
+        </details>
       </div>
-    </header>
+    </div>
+  </header>
 
-    <main>
-      <section class="hero">
-        <h1>Как будет выглядеть улица <span>через несколько часов?</span></h1>
-        <p>
-          Загрузите фото или выберите место из каталога, чтобы увидеть
-          визуализацию прогноза.
-        </p>
-        <section id="weather-view" class="hidden">
-          <form id="forecast-form">
-            <label><span>Место из каталога</span><select name="place_id" id="place-choice"><option value="">Своё фото</option></select></label>
-            <fieldset id="photo-fields">
-              <label><span>Название места</span><input name="title" placeholder="Например, Казань" maxlength="120"></label>
-              <label><span>Фото локации</span><input name="file" type="file" accept="image/jpeg,image/png,image/webp"></label>
-              <div class="weather-row">
-                <label><span>Широта</span><input name="latitude" type="number" step="any" min="-90" max="90" required></label>
-                <label><span>Долгота</span><input name="longitude" type="number" step="any" min="-180" max="180" required></label>
+  <main class="shell">
+    <section id="forecast-page" data-page="forecast" aria-labelledby="forecast-title">
+      <header class="hero">
+        <h1 id="forecast-title">Прогноз по фото</h1>
+        <p>Выберите время, чтобы увидеть, как может выглядеть улица по прогнозу.</p>
+      </header>
+
+      <div class="workspace">
+        <form id="forecast-form" class="panel settings" novalidate>
+          <h2>Настройки прогноза</h2>
+          <fieldset class="source-field">
+            <legend>Источник фото</legend>
+            <div class="segmented">
+              <label><input type="radio" name="source" value="upload" checked><span>Своё фото</span></label>
+              <label><input type="radio" name="source" value="catalog"><span>Из каталога</span></label>
+            </div>
+          </fieldset>
+
+          <div id="upload-fields" class="stack">
+            <label class="file-drop">
+              <input id="forecast-file" name="file" type="file" accept="image/jpeg,image/png,image/webp">
+              <span class="upload-glyph" aria-hidden="true">↑</span>
+              <strong id="file-label">Загрузить фото</strong>
+              <span>JPEG, PNG или WebP · до 8 МБ</span>
+            </label>
+            <div id="forecast-location"></div>
+          </div>
+          <div id="catalog-field" class="stack" hidden>
+            <label for="place-choice">Место</label>
+            <select name="place_id" id="place-choice"></select>
+            <a href="#catalog" class="text-link">Смотреть фото мест</a>
+          </div>
+
+          <label for="requested-hour">Когда посмотреть улицу</label>
+          <select id="requested-hour" name="requested_hour"></select>
+          <p class="muted">Нейросеть обрабатывает снимок на этом компьютере.</p>
+
+          <p id="forecast-message" class="feedback" role="status" hidden></p>
+          <button class="button primary" id="forecast-submit" type="submit">Сгенерировать вид улицы <span aria-hidden="true">→</span></button>
+        </form>
+
+        <section class="panel result" aria-labelledby="result-heading">
+          <header class="panel-heading">
+            <h2 id="result-heading">Визуализация прогноза</h2>
+            <span id="result-engine" class="tag" hidden></span>
+          </header>
+          <div id="result-empty" class="result-empty">
+            <span class="empty-icon" aria-hidden="true">☁</span>
+            <h3>Здесь появится прогноз</h3>
+            <p>Выберите фото, место и время, на которое нужен кадр.</p>
+          </div>
+          <div id="result-content" hidden>
+            <div class="weather-summary">
+              <div>
+                <p id="result-place" class="place-name"></p>
+                <p id="result-time" class="muted"></p>
               </div>
-              <button type="button" class="secondary-button" id="locate">Подставить мою геолокацию</button>
-            </fieldset>
-            <label><span>Через сколько часов</span><input name="hours" type="number" min="1" max="48" value="3" required></label>
-            <label class="weather-check"><input type="checkbox" id="weather-ai"> AI-редактирование с отправкой фото в Hugging Face / fal.ai</label>
-            <button class="primary-button" type="submit"><span>Показать прогноз</span></button>
-          </form>
-          <p id="weather-message" role="status"></p>
-          <div class="weather-row hidden" id="weather-photos">
-            <figure><img id="weather-original" alt="Исходное фото"><figcaption>Исходное фото</figcaption></figure>
-            <figure><img id="weather-result" alt="Визуализация погоды"><figcaption>Визуализация прогноза</figcaption></figure>
+              <strong id="result-temperature" class="temperature"></strong>
+            </div>
+            <dl class="metrics">
+              <div><dt>Условия</dt><dd id="result-condition"></dd></div>
+              <div><dt>Осадки за час</dt><dd id="result-precipitation"></dd></div>
+              <div><dt>Ветер</dt><dd id="result-wind"></dd></div>
+            </dl>
+            <div class="compare">
+              <button id="show-original" type="button" class="button small secondary" aria-pressed="false">Исходное фото</button>
+              <button id="show-projection" type="button" class="button small secondary" aria-pressed="false">Быстрый просмотр</button>
+              <button id="render-ai" type="button" class="button small secondary">Сгенерировать AI-кадр</button>
+            </div>
+            <p id="ai-message" class="feedback" role="status" hidden></p>
+            <div class="weather-stage" id="weather-stage">
+              <img id="result-image" class="result-image" alt="Фото места с визуализацией прогноза">
+              <canvas id="weather-effects" aria-hidden="true"></canvas>
+            </div>
+            <details class="advanced ai-panel">
+              <summary>Другие часы прогноза</summary>
+              <div class="weather-timeline">
+              <button id="play-timeline" type="button" class="button small secondary">Проиграть</button>
+              <div>
+                <label for="timeline-hour">Через <output id="timeline-offset" for="timeline-hour">1 ч</output></label>
+                <input id="timeline-hour" type="range" min="1" max="12" step="1" value="1">
+                <div class="timeline-ticks" aria-hidden="true"><span>+1 ч</span><span>+6 ч</span><span>+12 ч</span></div>
+              </div>
+              </div>
+              <div class="scene-tools">
+                <label><input id="scene-motion" type="checkbox" checked> Анимация</label>
+                <button id="pick-foliage" type="button" class="text-link" aria-pressed="false">Указать дерево для эффекта ветра</button>
+              </div>
+              <p id="scene-note" class="muted" role="status" hidden></p>
+            </details>
           </div>
         </section>
-      </section>
+      </div>
+    </section>
 
-      <section class="auth-card" aria-labelledby="card-title">
-        <div id="auth-view">
-          <div class="tabs" role="tablist" aria-label="Авторизация">
-            <button class="tab active" data-tab="register" role="tab" aria-selected="true">Регистрация</button>
-            <button class="tab" data-tab="login" role="tab" aria-selected="false">Вход</button>
-          </div>
+    <section id="catalog-page" data-page="catalog" hidden aria-labelledby="catalog-title">
+      <div class="page-heading">
+        <div><h1 id="catalog-title">Каталог мест</h1><p>Выберите опубликованный снимок для прогноза.</p></div>
+        <a href="#contributions" class="button secondary">Добавить фото</a>
+      </div>
+      <div class="panel catalog-panel">
+        <label for="catalog-search">Поиск по названию</label>
+        <input id="catalog-search" type="search" placeholder="Например, Казанский кремль" maxlength="120">
+        <p id="catalog-status" class="muted" role="status"></p>
+        <div id="catalog-grid" class="catalog-grid"></div>
+      </div>
+    </section>
 
-          <div class="card-heading">
-            <h2 id="card-title">Создать аккаунт</h2>
-            <p id="card-subtitle">Заполните данные — это займёт меньше минуты.</p>
-          </div>
+    <section id="contributions-page" data-page="contributions" hidden aria-labelledby="contributions-title">
+      <div class="page-heading">
+        <div><h1 id="contributions-title">Мои фото</h1><p>За каждый одобренный снимок начисляется 10 баллов.</p></div>
+      </div>
+      <div id="contributions-guest" class="panel callout">
+        <p>Войдите, чтобы добавлять снимки и проверять их статус.</p>
+        <button class="button primary" id="contributions-sign-in" type="button">Войти</button>
+      </div>
+      <div id="contributions-workspace" class="workspace" hidden>
+        <form id="contribution-form" class="panel settings">
+          <h2>Добавить фото места</h2>
+          <label for="contribution-title">Название места</label>
+          <input id="contribution-title" name="title" required maxlength="120" placeholder="Например, парк Горького">
+          <label for="contribution-file">Фотография</label>
+          <input id="contribution-file" name="file" type="file" required accept="image/jpeg,image/png,image/webp">
+          <div id="contribution-location"></div>
+          <label class="check"><input type="checkbox" name="publish" value="true" required>Разрешаю опубликовать фото и координаты в каталоге после проверки.</label>
+          <p class="feedback" id="contribution-message" role="status" hidden></p>
+          <button class="button primary" type="submit">Отправить на проверку</button>
+        </form>
+        <section class="panel contributions-list">
+          <header class="panel-heading"><h2>Отправленные фото</h2><strong class="tag" id="contribution-points"></strong></header>
+          <p id="contributions-status" class="muted" role="status"></p>
+          <ul id="contribution-list"></ul>
+        </section>
+      </div>
+    </section>
 
-          <div class="message hidden" id="form-message" role="alert"></div>
-
-          <form id="register-form" novalidate>
-            <label>
-              <span>Имя и фамилия <small>необязательно</small></span>
-              <input name="full_name" autocomplete="name" placeholder="Иван Петров" maxlength="120">
-            </label>
-            <label>
-              <span>Имя пользователя</span>
-              <input name="username" autocomplete="username" placeholder="ivan_dev" minlength="3" maxlength="64" required>
-            </label>
-            <label>
-              <span>Электронная почта</span>
-              <input name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
-            </label>
-            <label>
-              <span>Пароль</span>
-              <div class="password-field">
-                <input name="password" type="password" autocomplete="new-password" placeholder="Не менее 8 символов" minlength="8" required>
-                <button class="password-toggle" type="button" aria-label="Показать пароль">Показать</button>
-              </div>
-              <small class="hint">Минимум 8 символов, заглавная буква и цифра</small>
-            </label>
-            <button class="primary-button" type="submit"><span>Создать аккаунт</span><b>→</b></button>
-          </form>
-
-          <form id="login-form" class="hidden" novalidate>
-            <label>
-              <span>Электронная почта</span>
-              <input name="email" type="email" autocomplete="email" placeholder="name@example.com" required>
-            </label>
-            <label>
-              <span>Пароль</span>
-              <div class="password-field">
-                <input name="password" type="password" autocomplete="current-password" placeholder="Введите пароль" required>
-                <button class="password-toggle" type="button" aria-label="Показать пароль">Показать</button>
-              </div>
-            </label>
-            <button class="primary-button" type="submit"><span>Войти</span><b>→</b></button>
-          </form>
-        </div>
-
-        <div id="profile-view" class="profile-view hidden">
-          <div class="success-icon">✓</div>
-          <p class="eyebrow">Авторизация выполнена</p>
-          <h2>Добро пожаловать, <span id="profile-name">пользователь</span>!</h2>
-          <p>Прогноз доступен на этой странице. Каталог вкладов и модерация открываются в кабинете Streamlit на порту 8501.</p>
-          <dl class="profile-details">
-            <div><dt>Email</dt><dd id="profile-email">—</dd></div>
-            <div><dt>Логин</dt><dd id="profile-username">—</dd></div>
-            <div><dt>Роль</dt><dd id="profile-role">—</dd></div>
-          </dl>
-          <button class="secondary-button" id="logout-button" type="button">Выйти из аккаунта</button>
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <span>Погода в кадре · PyRAG Mentor</span>
-      <a href="/docs">API-документация</a>
+    <footer class="footer">
+      <a href="https://open-meteo.com/">Погода: Open-Meteo</a>
+      <a href="https://www.geonames.org/">Поиск города: GeoNames</a>
     </footer>
-    <script src="/static/weather.js" defer></script>
-  </body>
+  </main>
+
+  <dialog id="auth-dialog" aria-labelledby="auth-title">
+    <button type="button" class="dialog-close" aria-label="Закрыть">×</button>
+    <h2 id="auth-title">Войти</h2>
+    <p id="auth-context" class="muted" hidden></p>
+    <form id="login-form" class="auth-form">
+      <label>Почта<input name="email" type="email" required autocomplete="email" autofocus></label>
+      <label>Пароль<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="button primary" type="submit">Войти</button>
+    </form>
+    <form id="register-form" class="auth-form" hidden>
+      <label>Имя пользователя<input name="username" required minlength="3" maxlength="64" autocomplete="username"></label>
+      <label>Почта<input name="email" type="email" required autocomplete="email"></label>
+      <label>Пароль<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <p class="muted">Не менее 8 символов, заглавная буква и цифра.</p>
+      <button class="button primary" type="submit">Создать аккаунт</button>
+    </form>
+    <p class="feedback" id="auth-message" role="status" hidden></p>
+    <button type="button" class="text-link" id="switch-auth">Создать аккаунт</button>
+  </dialog>
+
+  <template id="location-template">
+    <div class="location-picker stack">
+      <label>Место съёмки<input type="search" data-city placeholder="Введите город" maxlength="100" autocomplete="off"></label>
+      <ul class="city-results" hidden></ul>
+      <div class="location-tools">
+        <button type="button" data-locate class="text-link">Моя геопозиция</button>
+        <button type="button" data-coords class="text-link" aria-expanded="false">Координаты</button>
+      </div>
+      <div class="coordinate-fields" hidden>
+        <label>Широта<input type="number" name="latitude" step="any" min="-90" max="90"></label>
+        <label>Долгота<input type="number" name="longitude" step="any" min="-180" max="180"></label>
+      </div>
+      <p class="muted location-note" role="status" hidden></p>
+    </div>
+  </template>
+</body>
 </html>
