@@ -23,6 +23,7 @@ COPY frontend ./frontend
 COPY streamlit_app ./streamlit_app
 COPY .streamlit ./.streamlit
 COPY scripts ./scripts
+COPY eval_datasets ./eval_datasets
 COPY run.py ./run.py
 
 RUN useradd --create-home --uid 10001 appuser \

@@ -17,7 +17,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from backend.api.deps import SessionDependency, require_editor
 from backend.db.models import GlossaryEntry, KnowledgeBaseEntry, ResponseCache
 
-router = APIRouter(prefix="/weather-admin", dependencies=[Depends(require_editor)])
+router = APIRouter(
+    prefix="/weather-admin",
+    tags=["weather-admin"],
+    dependencies=[Depends(require_editor)],
+)
 Library = Literal["glossary", "memory"]
 
 

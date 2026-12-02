@@ -41,6 +41,24 @@
       <div class="workspace">
         <form id="forecast-form" class="panel settings" novalidate>
           <h2>Настройки прогноза</h2>
+          <div id="forecast-location"></div>
+          <label for="forecast-mode">Режим обработки текста</label>
+          <select id="forecast-mode" name="mode">
+            <option value="full">Полный · поиск и агенты</option>
+            <option value="baseline">Базовый · без поиска</option>
+            <option value="glossary">Глоссарий</option>
+            <option value="tm">Архив · BM25</option>
+            <option value="tm_hybrid">Архив · гибридный поиск</option>
+            <option value="agents_only">Только агенты</option>
+            <option value="tm_hybrid_critic">Поиск и Critic · ручная правка при низкой оценке</option>
+            <option value="tm_hybrid_editor">Поиск и Editor</option>
+          </select>
+          <label for="forecast-engine">Движок текста</label>
+          <select id="forecast-engine" name="engine">
+            <option value="rules">Локальные правила · без ключа</option>
+            <option value="huggingface">Hugging Face · локальная модель</option>
+            <option value="yandexgpt">YandexGPT · настроенный API</option>
+          </select>
           <fieldset class="source-field">
             <legend>Источник фото</legend>
             <div class="segmented">
@@ -56,7 +74,6 @@
               <strong id="file-label">Загрузить фото</strong>
               <span>JPEG, PNG или WebP · до 8 МБ</span>
             </label>
-            <div id="forecast-location"></div>
           </div>
           <div id="catalog-field" class="stack" hidden>
             <label for="place-choice">Место</label>
@@ -69,6 +86,7 @@
           <p class="muted">Нейросеть обрабатывает снимок на этом компьютере.</p>
 
           <p id="forecast-message" class="feedback" role="status" hidden></p>
+          <button class="button secondary" id="run-text" type="button">Получить текст и журнал</button>
           <button class="button primary" id="forecast-submit" type="submit">Сгенерировать вид улицы <span aria-hidden="true">→</span></button>
         </form>
 
@@ -124,6 +142,41 @@
           </div>
         </section>
       </div>
+      <section id="agent-workspace" class="panel defense-panel" aria-labelledby="agents-heading">
+        <header class="panel-heading">
+          <h2 id="agents-heading">Журнал обработки прогноза</h2>
+          <span id="text-run-summary" class="tag" hidden></span>
+        </header>
+        <p id="text-run-status" class="feedback" role="status" hidden></p>
+        <p id="text-result" hidden></p>
+        <div id="agent-log" class="agent-log" tabindex="0" aria-label="Шаги обработки">
+          <p class="muted">Выберите город и режим, затем нажмите «Получить текст и журнал».</p>
+        </div>
+        <details id="context-detail" hidden>
+          <summary>Контекст из глоссария и архива</summary>
+          <ul id="agent-context"></ul>
+        </details>
+        <details id="raw-log-detail" hidden>
+          <summary>Журнал в JSON</summary>
+          <pre id="agent-log-raw" class="raw-log"></pre>
+        </details>
+        <form id="draft-form" class="stack draft-form">
+          <label for="forecast-draft">Проверить свой черновик</label>
+          <textarea id="forecast-draft" rows="3" maxlength="4000" required placeholder="Например: Погода хорошая."></textarea>
+          <div class="defense-actions">
+            <button type="submit" class="button secondary">Проверить черновик</button>
+            <button id="sample-draft" type="button" class="text-link">Подставить слабый пример для HITL</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel defense-panel" aria-labelledby="hitl-heading">
+        <header class="panel-heading">
+          <h2 id="hitl-heading">Ручная проверка · HITL</h2>
+          <button id="reload-reviews" type="button" class="button secondary small" hidden>Обновить</button>
+        </header>
+        <p id="review-status" class="muted" role="status">Войдите под аккаунтом редактора, чтобы проверить прогнозы.</p>
+        <div id="review-list" class="stack"></div>
+      </section>
     </section>
 
     <section id="catalog-page" data-page="catalog" hidden aria-labelledby="catalog-title">
@@ -195,7 +248,8 @@
 
   <template id="location-template">
     <div class="location-picker stack">
-      <label>Место съёмки<input type="search" data-city placeholder="Введите город" maxlength="100" autocomplete="off"></label>
+      <label>Город<select data-city-preset><option value="">Выберите город</option></select></label>
+      <label>Поиск другого города<input type="search" data-city placeholder="Введите название" maxlength="100" autocomplete="off"></label>
       <ul class="city-results" hidden></ul>
       <div class="location-tools">
         <button type="button" data-locate class="text-link">Моя геопозиция</button>

@@ -1,9 +1,11 @@
 import { $, feedback, request } from "./app.js";
+import { initializeDefense } from "./defense.js";
 import { createScene } from "./scene.js";
 
 function makeLocation(mount) {
   mount.append($("#location-template").content.cloneNode(true));
   const city = $("[data-city]", mount);
+  const presets = $("[data-city-preset]", mount);
   const results = $(".city-results", mount);
   const note = $(".location-note", mount);
   const fields = $(".coordinate-fields", mount);
@@ -14,9 +16,11 @@ function makeLocation(mount) {
   let search;
   let timer;
   let revision = 0;
+  let presetCities = [];
 
   function choose(label, lat, lon) {
     selected = label;
+    presets.value = presetCities.some(place => place.name === label) ? label : "";
     city.value = label;
     latitude.value = lat;
     longitude.value = lon;
@@ -25,9 +29,19 @@ function makeLocation(mount) {
     feedback(note, label === "Моя геопозиция" ? "Геопозиция определена." : "", "status");
   }
 
+  presets.addEventListener("change", () => {
+    const place = presetCities.find(item => item.name === presets.value);
+    if (!place) return;
+    revision += 1;
+    search?.abort();
+    clearTimeout(timer);
+    choose(place.name, place.latitude, place.longitude);
+  });
+
   city.addEventListener("input", () => {
     revision += 1;
     selected = "";
+    presets.value = "";
     latitude.value = longitude.value = "";
     feedback(note);
     search?.abort();
@@ -83,11 +97,16 @@ function makeLocation(mount) {
     if (selected) {
       city.value = "";
       selected = "";
+      presets.value = "";
     }
     feedback(note);
   });
 
   return {
+    setCities(cities) {
+      presetCities = cities;
+      presets.replaceChildren(new Option("Выберите город", ""), ...cities.map(place => new Option(place.name, place.name)));
+    },
     read() {
       if (!latitude.value || !longitude.value || !latitude.validity.valid || !longitude.validity.valid) {
         feedback(note, "Выберите город из списка, подставьте геопозицию или введите координаты.");
@@ -101,6 +120,7 @@ function makeLocation(mount) {
       search?.abort();
       clearTimeout(timer);
       city.value = latitude.value = longitude.value = selected = "";
+      presets.value = "";
       results.hidden = true;
       feedback(note);
     },
@@ -148,6 +168,29 @@ export function initializeWeather({ requireAccount, sessionExpired, onAccount })
   let foliageMarked = false;
   const aiFrames = new Map();
   let authenticated = false;
+  request("/weather/options").then(({ cities }) => {
+    location.setCities(cities);
+    contributionLocation.setCities(cities);
+  }).catch(error => feedback(note, error.message));
+
+  const defense = initializeDefense({
+    requireAccount,
+    sessionExpired,
+    onAccount,
+    readForecast() {
+      if (form.elements.source.value === "catalog") {
+        const place = places.find(item => item.id === placeChoice.value);
+        if (!place) {
+          feedback(note, "Выберите место из каталога.");
+          placeChoice.focus();
+          return null;
+        }
+        return { latitude: place.latitude, longitude: place.longitude, title: place.title, hours: Number(hourPicker.value) };
+      }
+      const point = location.read();
+      return point ? { ...point, hours: Number(hourPicker.value) } : null;
+    },
+  });
 
   function refreshHours(selected = "3") {
     const now = Math.floor(Date.now() / 3600000) * 3600000;
@@ -169,6 +212,7 @@ export function initializeWeather({ requireAccount, sessionExpired, onAccount })
   function syncSource() {
     const fromCatalog = form.elements.source.value === "catalog";
     $("#upload-fields").hidden = fromCatalog;
+    $("#forecast-location").hidden = fromCatalog;
     $("#catalog-field").hidden = !fromCatalog;
     feedback(note);
     if (fromCatalog && !places.length) loadPlaces();
@@ -425,7 +469,7 @@ export function initializeWeather({ requireAccount, sessionExpired, onAccount })
       setPicture("original");
       feedback(note);
       if (matchMedia("(max-width: 790px)").matches) $("#result-heading").scrollIntoView({ block: "start" });
-      await generateFrame();
+      await Promise.all([generateFrame(), defense.run()]);
     } catch (error) {
       if (error.status === 401) sessionExpired();
       else if (error.name !== "AbortError") {

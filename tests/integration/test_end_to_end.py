@@ -265,6 +265,57 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
             ).status_code
             == 200
         )
+        options = client.get("/weather/options").json()
+        assert options["cities"][0]["name"] == "Казань"
+        assert set(options["modes"]) == set(
+            client.post("/eval/run", headers=editor, json={}).json()
+        )
+        assert client.post("/eval/run", headers=headers, json={}).status_code == 403
+
+        payload = {
+            "latitude": 55.79,
+            "longitude": 49.12,
+            "title": "Казань",
+            "mode": "agents_only",
+            "draft": "Погода хорошая.",
+        }
+        edited = client.post("/weather/explain", headers=headers, json=payload).json()
+        assert [step["agent"] for step in edited["reasoning_log"]] == [
+            "Validator",
+            "Critic",
+            "Editor",
+            "Validator",
+            "Critic",
+            "Supervisor",
+        ]
+        assert edited["description"] != payload["draft"]
+        assert edited["review_id"] is None
+
+        payload["mode"] = "tm_hybrid_critic"
+        weak = client.post("/weather/explain", headers=headers, json=payload).json()
+        assert weak["critic_score"] < 7 and weak["critic_suggestions"]
+        review_id = weak["review_id"]
+        assert review_id
+        assert any(
+            item["id"] == review_id
+            for item in client.get("/hitl/uncertain", headers=editor).json()[
+                "forecasts"
+            ]
+        )
+        correction_path = f"/hitl/uncertain/{review_id}/confirm"
+        assert (
+            client.post(correction_path, headers=headers, json=correction).status_code
+            == 403
+        )
+        assert (
+            client.post(correction_path, headers=editor, json=correction).status_code
+            == 200
+        )
+        rerun = client.post("/weather/explain", headers=headers, json=payload).json()
+        assert rerun["review_id"] is None
+        assert (
+            client.get("/hitl/uncertain/stats", headers=editor).json()["confirmed"] == 2
+        )
     finally:
         client.close()
         await engine.dispose()

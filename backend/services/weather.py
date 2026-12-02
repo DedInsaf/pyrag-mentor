@@ -15,8 +15,9 @@ from backend.agents.base import Agent
 from backend.agents.critic import Critic
 from backend.agents.editor import Editor
 from backend.agents.supervisor import Supervisor
-from backend.agents.validator import Validator
+from backend.agents.weather_rules import WeatherRuleCritic, WeatherRuleEditor
 from backend.core.config import get_settings
+from backend.core.constants import CRITIC_PASS_THRESHOLD
 from backend.data.weather import Weather
 from backend.db.models import GlossaryEntry, ResponseCache
 from backend.db.weather import WeatherReview
@@ -33,7 +34,7 @@ Mode = Literal[
     "full",
 ]
 Engine = Literal["rules", "auto", "yandexgpt", "huggingface"]
-MODES = (
+MODES: tuple[Mode, ...] = (
     "baseline",
     "glossary",
     "tm",
@@ -63,9 +64,10 @@ async def explain(
     mode: Mode,
     engine: Engine,
     strict: bool,
+    draft: str | None = None,
 ) -> dict[str, Any]:
     async with LIMIT:
-        return await _explain(db, weather, label, mode, engine, strict)
+        return await _explain(db, weather, label, mode, engine, strict, draft)
 
 
 async def _explain(
@@ -75,6 +77,7 @@ async def _explain(
     mode: Mode,
     engine: Engine,
     strict: bool,
+    draft: str | None,
 ) -> dict[str, Any]:
     settings = get_settings()
     target = engine
@@ -86,7 +89,9 @@ async def _explain(
         )
     facts = weather.model_dump(mode="json")
     key = hashlib.sha256(
-        json.dumps([facts, label, mode, target, strict], sort_keys=True).encode()
+        json.dumps(
+            ["weather-v2", facts, label, mode, target, strict, draft], sort_keys=True
+        ).encode()
     ).hexdigest()
     stmt = select(ResponseCache).where(
         ResponseCache.category == "weather",
@@ -95,13 +100,22 @@ async def _explain(
     )
     cached = await db.scalar(stmt)
     if cached:
+        result = json.loads(cached.output)
+        if (
+            result.get("review_id")
+            and await db.scalar(
+                select(WeatherReview.status).where(WeatherReview.id == key)
+            )
+            != "pending"
+        ):
+            result["review_id"] = None
         await db.execute(
             update(ResponseCache)
             .where(ResponseCache.id == cached.id)
             .values(hits=ResponseCache.hits + 1)
         )
         await db.commit()
-        return {**json.loads(cached.output), "cached": True}
+        return {**result, "cached": True}
 
     question = f"Как будет выглядеть {label} при погоде «{weather.condition}»?"
     context: list[str] = []
@@ -122,15 +136,15 @@ async def _explain(
         context.extend(
             await index.search(db, f"{label} {weather.condition}", mode != "tm")
         )
-    text = (
+    reference = (
         f"{label}. Ожидается {weather.condition}, {weather.temperature_2m:g} °C. "
         f"Вероятность осадков {weather.precipitation_probability}%, "
         f"облачность {weather.cloud_cover}%. "
-        "На изображении показано "
-        f"{'дневное' if weather.is_day else 'ночное'} освещение."
+        f"Ожидается {'дневное' if weather.is_day else 'ночное'} освещение."
     )
+    text = draft if draft is not None else reference
     used = target
-    if target != "rules":
+    if target != "rules" and draft is None:
         prompt = (
             "Кратко опиши ожидаемый вид улицы на русском. Факты прогноза обязательны; "
             "архивные примеры — только для описания. Не выдумывай данные. "
@@ -153,27 +167,29 @@ async def _explain(
     state = {
         "question": question,
         "answer": text,
-        "sources": ["Open-Meteo", *context],
+        "sources": [f"Open-Meteo: {reference}", *context],
         "reasoning_log": [],
     }
     if mode in {"full", "agents_only", "tm_hybrid_critic", "tm_hybrid_editor"}:
-        if used == "rules":
-            state = await Validator().process(state)
-        elif mode == "tm_hybrid_critic":
-            state = await Critic(engine=used).process(await Validator().process(state))
-        elif mode == "tm_hybrid_editor":
-            state = await Editor(engine=used).process(await Validator().process(state))
-        else:
-            state = await Supervisor(
-                critic=Critic(engine=used), editor=Editor(engine=used)
-            ).process(state)
+        state.update(
+            use_critic=mode != "tm_hybrid_editor", use_editor=mode != "tm_hybrid_critic"
+        )
+        state = await Supervisor(
+            critic=WeatherRuleCritic(weather)
+            if used == "rules"
+            else Critic(engine=used),
+            editor=WeatherRuleEditor(reference)
+            if used == "rules"
+            else Editor(engine=used),
+        ).process(state)
     uncertain = state.get("validation_passed") is False or state.get(
         "critic_failed", False
     )
     score = state.get("critic_score")
-    if (uncertain or (score is not None and score < 7)) and os.getenv(
-        "ACTIVE_LEARNING_ENABLED", "true"
-    ) == "true":
+    review_id = None
+    if (
+        uncertain or (score is not None and score < CRITIC_PASS_THRESHOLD)
+    ) and os.getenv("ACTIVE_LEARNING_ENABLED", "true") == "true":
         insert = (
             sqlite_insert if db.bind and db.bind.dialect.name == "sqlite" else pg_insert
         )
@@ -182,6 +198,11 @@ async def _explain(
             .values(id=key, question=question, draft=state["answer"])
             .on_conflict_do_nothing(index_elements=["id"])
         )
+        if (
+            await db.scalar(select(WeatherReview.status).where(WeatherReview.id == key))
+            == "pending"
+        ):
+            review_id = key
 
     result = {
         "description": state["answer"],
@@ -190,6 +211,8 @@ async def _explain(
         "cached": False,
         "reasoning_log": state["reasoning_log"],
         "critic_score": score,
+        "critic_suggestions": state.get("critic_suggestions", []),
+        "review_id": review_id,
         "context": context,
     }
     insert = (

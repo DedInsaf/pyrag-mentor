@@ -26,7 +26,13 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 
 from backend.api.deps import CurrentUser, SessionDependency, require_editor
-from backend.api.routes.weather_admin import Entry, finish, insert_entries
+from backend.api.routes.weather_admin import (
+    Entry,
+    finish,
+    insert_entries,
+    save_correction,
+)
+from backend.core.constants import WEATHER_CITIES
 from backend.data.weather import (
     MAX_PHOTO,
     ImageGenerationUnavailable,
@@ -41,7 +47,7 @@ from backend.data.weather import (
 from backend.db.models import User
 from backend.db.session import AsyncSessionLocal
 from backend.db.weather import PlacePhoto, WeatherReview
-from backend.services.weather import Engine, EngineUnavailable, Mode, explain
+from backend.services.weather import MODES, Engine, EngineUnavailable, Mode, explain
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -64,7 +70,75 @@ class CityMatch(BaseModel):
 CITY_MATCHES = TypeAdapter(list[CityMatch])
 
 
-@router.get("/weather/geocode", response_model=list[CityMatch])
+class WeatherOptions(BaseModel):
+    cities: list[CityMatch]
+    modes: tuple[Mode, ...]
+
+
+class WeatherExplanationRequest(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    title: str = Field(default="Локация", min_length=1, max_length=120)
+    hours: int = Field(default=3, ge=1, le=48)
+    mode: Mode = "full"
+    engine: Engine = "rules"
+    draft: str | None = Field(default=None, min_length=1, max_length=4000)
+
+
+class Explanation(BaseModel):
+    description: str
+    mode: Mode
+    engine_used: Engine
+    cached: bool
+    reasoning_log: list[dict[str, Any]]
+    critic_score: float | None = None
+    critic_suggestions: list[str] = Field(default_factory=list)
+    context: list[str]
+    review_id: str | None = None
+
+
+class PhotoForecast(Explanation):
+    forecast: Weather
+    condition: str
+    image_engine: Literal["preview", "ai"]
+    original: str
+    image: str
+
+
+@router.get("/weather/options", tags=["forecast"], summary="Города и режимы")
+async def options() -> WeatherOptions:
+    return WeatherOptions(
+        cities=[
+            CityMatch(name=name, latitude=latitude, longitude=longitude)
+            for name, (latitude, longitude) in WEATHER_CITIES.items()
+        ],
+        modes=MODES,
+    )
+
+
+@router.post(
+    "/weather/explain",
+    response_model=Explanation,
+    tags=["forecast"],
+    summary="Получить текстовый прогноз или проверить черновик",
+)
+async def explain_weather(
+    item: WeatherExplanationRequest, user: CurrentUser, db: SessionDependency
+) -> dict[str, Any]:
+    """Возвращает журнал агентов и номер записи HITL при низкой оценке."""
+    try:
+        weather = await forecast(item.latitude, item.longitude, item.hours)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(502, "Погодный сервис временно недоступен") from exc
+    try:
+        return await explain(
+            db, weather, item.title, item.mode, item.engine, True, draft=item.draft
+        )
+    except EngineUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+
+
+@router.get("/weather/geocode", response_model=list[CityMatch], tags=["forecast"])
 async def geocode(
     q: Annotated[str, Query(min_length=2, max_length=100)],
 ) -> list[CityMatch]:
@@ -214,7 +288,7 @@ class Timeline(BaseModel):
     frames: list[TimelineFrame]
 
 
-@router.post("/weather/timeline")
+@router.post("/weather/timeline", tags=["forecast"])
 async def timeline(
     user: CurrentUser,
     db: SessionDependency,
@@ -247,7 +321,7 @@ async def timeline(
     )
 
 
-@router.post("/weather/forecast")
+@router.post("/weather/forecast", response_model=PhotoForecast, tags=["forecast"])
 async def visualize(
     user: CurrentUser,
     db: SessionDependency,
@@ -267,8 +341,6 @@ async def visualize(
         db, file, place_id, latitude, longitude, title
     )
     selected = mode or os.getenv("EVAL_MODE", "full")
-    from backend.services.weather import MODES
-
     if selected not in MODES:
         raise HTTPException(422, "Неизвестный режим")
     try:
@@ -309,7 +381,7 @@ async def visualize(
     }
 
 
-@router.get("/hitl/uncertain")
+@router.get("/hitl/uncertain", tags=["hitl"])
 async def pending(editor: EditorUser, db: SessionDependency) -> dict[str, Any]:
     photos = await db.scalars(
         select(PlacePhoto).where(PlacePhoto.status == "pending").limit(100)
@@ -362,7 +434,7 @@ class Correction(BaseModel):
     text: str = Field(min_length=5, max_length=4000)
 
 
-@router.post("/hitl/uncertain/{review_id}/confirm")
+@router.post("/hitl/uncertain/{review_id}/confirm", tags=["hitl"])
 async def confirm(
     review_id: str,
     correction: Correction,
@@ -387,7 +459,7 @@ async def confirm(
     return {"status": "confirmed", "memory_inserted": bool(inserted)}
 
 
-@router.post("/hitl/uncertain/{review_id}/reject")
+@router.post("/hitl/uncertain/{review_id}/reject", tags=["hitl"])
 async def reject(
     review_id: str, editor: EditorUser, db: SessionDependency
 ) -> dict[str, str]:
@@ -406,7 +478,8 @@ async def reject(
     return {"status": "rejected"}
 
 
-@router.get("/hitl/stats")
+@router.get("/hitl/stats", include_in_schema=False)
+@router.get("/hitl/uncertain/stats", tags=["hitl"])
 async def stats(editor: EditorUser, db: SessionDependency) -> dict[str, int]:
     rows = await db.execute(
         select(WeatherReview.status, func.count()).group_by(WeatherReview.status)
@@ -419,13 +492,20 @@ async def stats(editor: EditorUser, db: SessionDependency) -> dict[str, int]:
     }
 
 
+@router.post("/hitl/save-correction", status_code=201, tags=["hitl"])
+async def manual_correction(
+    entry: Entry, editor: EditorUser, db: SessionDependency
+) -> dict[str, str]:
+    return await save_correction(entry, db)
+
+
 class BatchLocation(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     hours: int = Field(ge=1, le=48)
 
 
-@router.post("/weather/batch")
+@router.post("/weather/batch", tags=["forecast"])
 async def batch(
     items: Annotated[list[BatchLocation], Body(min_length=1, max_length=50)],
     user: CurrentUser,
@@ -455,7 +535,7 @@ class MultipleHorizons(BaseModel):
     hours: list[Annotated[int, Field(ge=1, le=48)]] = Field(min_length=1, max_length=6)
 
 
-@router.post("/weather/multi")
+@router.post("/weather/multi", tags=["forecast"])
 async def multiple_horizons(
     request: MultipleHorizons,
     user: CurrentUser,
@@ -488,7 +568,7 @@ class EnsembleLocation(BatchLocation):
     engines: list[Engine] = Field(min_length=2, max_length=4)
 
 
-@router.post("/weather/ensemble")
+@router.post("/weather/ensemble", tags=["forecast"])
 async def ensemble(item: EnsembleLocation, user: CurrentUser) -> dict[str, Any]:
     engines = list(dict.fromkeys(item.engines))
     if len(engines) < 2:

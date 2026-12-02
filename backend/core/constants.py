@@ -14,6 +14,12 @@ CRITIC_PASS_THRESHOLD = 7.0
 ADAPTIVE_BUDGET_LOW = 4.0
 ADAPTIVE_BUDGET_MID = 7.0
 DEFAULT_GENERATION_SEED = 42
+WEATHER_CITIES = {
+    "Казань": (55.79, 49.12),
+    "Москва": (55.75, 37.62),
+    "Санкт-Петербург": (59.93, 30.31),
+    "Екатеринбург": (56.84, 60.61),
+}
 
 
 class LLMProvider(StrEnum):

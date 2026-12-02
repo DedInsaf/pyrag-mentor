@@ -122,6 +122,25 @@ def test_me_without_token_is_401(auth_context: AuthTestContext) -> None:
     assert auth_context.client.get("/auth/me").status_code == 401
 
 
+def test_swagger_authorize_returns_usable_token(auth_context: AuthTestContext) -> None:
+    client = auth_context.client
+    assert client.post("/auth/register", json=registration_payload()).status_code == 201
+    token = client.post(
+        "/auth/token",
+        data={
+            "grant_type": "password",
+            "username": "alice@example.com",
+            "password": "StrongPass1",
+        },
+    )
+    assert token.status_code == 200
+    headers = {"Authorization": "Bearer " + token.json()["access_token"]}
+    assert client.get("/auth/me", headers=headers).json()["username"] == "alice"
+    schema = client.get("/openapi.json").json()
+    password_flow = schema["components"]["securitySchemes"]["OAuth2PasswordBearer"]
+    assert password_flow["flows"]["password"]["tokenUrl"] == "auth/token"
+
+
 def test_me_for_missing_user_is_404(auth_context: AuthTestContext) -> None:
     token = create_access_token({"sub": "missing-user", "role": "user"})
     response = auth_context.client.get(

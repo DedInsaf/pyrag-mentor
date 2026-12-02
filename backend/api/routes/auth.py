@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import logging
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -85,7 +87,12 @@ def _issue_token(user: User) -> TokenResponse:
     )
 
 
-@router.post("/register", response_model=TokenResponse, status_code=201)
+@router.post(
+    "/register",
+    response_model=TokenResponse,
+    status_code=201,
+    summary="Создать аккаунт",
+)
 async def register(
     request: RegisterRequest, session: SessionDependency
 ) -> TokenResponse:
@@ -138,3 +145,20 @@ async def login(request: LoginRequest, session: SessionDependency) -> TokenRespo
 @router.get("/me", response_model=UserResponse)
 async def get_me(current_user: CurrentUser) -> User:
     return current_user
+
+
+@router.post("/token", response_model=TokenResponse, summary="Вход через Authorize")
+async def swagger_token(
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    session: SessionDependency,
+) -> TokenResponse:
+    """Поле username принимает почту зарегистрированного пользователя."""
+    try:
+        credentials = LoginRequest(email=form.username, password=form.password)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    return await login(credentials, session)

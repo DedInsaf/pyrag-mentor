@@ -11,15 +11,10 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from backend.core.constants import WEATHER_CITIES as CITIES
 from backend.db.models import Base, GlossaryEntry, KnowledgeBaseEntry
 from backend.db.session import AsyncSessionLocal, async_engine
 
-CITIES = {
-    "Казань": (55.79, 49.12),
-    "Москва": (55.75, 37.62),
-    "Санкт-Петербург": (59.93, 30.31),
-    "Екатеринбург": (56.84, 60.61),
-}
 SOURCE = "https://open-meteo.com/en/docs/historical-weather-api"
 ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 CODES = {

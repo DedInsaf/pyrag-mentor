@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,11 +11,13 @@ from backend.db.models import User
 from backend.db.session import get_async_session
 from backend.utils.security import decode_token
 
-security = HTTPBearer(auto_error=False)
+security = OAuth2PasswordBearer(
+    tokenUrl="auth/token",
+    auto_error=False,
+    description="Введите почту в поле username и пароль аккаунта.",
+)
 SessionDependency = Annotated[AsyncSession, Depends(get_async_session)]
-CredentialsDependency = Annotated[
-    HTTPAuthorizationCredentials | None, Depends(security)
-]
+CredentialsDependency = Annotated[str | None, Depends(security)]
 
 
 async def get_current_user(
@@ -27,7 +29,7 @@ async def get_current_user(
             detail="Not authenticated",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    payload = decode_token(credentials.credentials)
+    payload = decode_token(credentials)
     user_id = payload.get("sub")
     if not isinstance(user_id, str) or not user_id:
         raise HTTPException(status_code=401, detail="Invalid token")

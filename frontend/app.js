@@ -149,9 +149,9 @@ function navigate() {
 }
 
 initializeWeather({
-  requireAccount() {
+  requireAccount(context = "Войдите, чтобы получить прогноз по фото.") {
     if (account) return true;
-    openAuth("Войдите, чтобы получить прогноз по фото.");
+    openAuth(context);
     return false;
   },
   sessionExpired() {
