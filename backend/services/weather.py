@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from typing import Any, Literal
+from uuid import uuid4
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -15,7 +16,11 @@ from backend.agents.base import Agent
 from backend.agents.critic import Critic
 from backend.agents.editor import Editor
 from backend.agents.supervisor import Supervisor
-from backend.agents.weather_rules import WeatherRuleCritic, WeatherRuleEditor
+from backend.agents.weather_rules import (
+    DemoRevisionEditor,
+    WeatherRuleCritic,
+    WeatherRuleEditor,
+)
 from backend.core.config import get_settings
 from backend.core.constants import CRITIC_PASS_THRESHOLD
 from backend.data.weather import Weather
@@ -55,6 +60,53 @@ class WeatherWriter(Agent):
     async def process(self, state: dict[str, Any]) -> dict[str, Any]:
         state["answer"] = await self._call_llm(state["prompt"])
         return state
+
+
+async def store_review(
+    db: AsyncSession, key: str, question: str, draft: str
+) -> str | None:
+    insert = (
+        sqlite_insert if db.bind and db.bind.dialect.name == "sqlite" else pg_insert
+    )
+    await db.execute(
+        insert(WeatherReview)
+        .values(id=key, question=question, draft=draft)
+        .on_conflict_do_nothing(index_elements=[WeatherReview.id])
+    )
+    status = await db.scalar(
+        select(WeatherReview.status).where(WeatherReview.id == key)
+    )
+    return key if status == "pending" else None
+
+
+async def demonstrate_hitl(
+    db: AsyncSession, weather: Weather, label: str
+) -> dict[str, Any]:
+    question = (
+        f"{label}: как будет выглядеть улица? Прогноз на {weather.time:%d.%m %H:%M %Z}."
+    )
+    state = await Supervisor(
+        max_iterations=2,
+        critic=WeatherRuleCritic(weather),
+        editor=DemoRevisionEditor(weather),
+    ).process(
+        {"answer": "Погода хорошая.", "question": question, "sources": ["Open-Meteo"]}
+    )
+    review_id = None
+    if not state["supervisor_final"]:
+        review_id = await store_review(db, uuid4().hex, question, state["answer"])
+    await db.commit()
+    return {
+        "description": state["answer"],
+        "engine_used": "rules",
+        "mode": "agents_only",
+        "cached": False,
+        "reasoning_log": state["reasoning_log"],
+        "critic_score": state["critic_score"],
+        "critic_suggestions": state["critic_suggestions"],
+        "context": [],
+        "review_id": review_id,
+    }
 
 
 async def explain(
@@ -190,19 +242,7 @@ async def _explain(
     if (
         uncertain or (score is not None and score < CRITIC_PASS_THRESHOLD)
     ) and os.getenv("ACTIVE_LEARNING_ENABLED", "true") == "true":
-        insert = (
-            sqlite_insert if db.bind and db.bind.dialect.name == "sqlite" else pg_insert
-        )
-        await db.execute(
-            insert(WeatherReview)
-            .values(id=key, question=question, draft=state["answer"])
-            .on_conflict_do_nothing(index_elements=["id"])
-        )
-        if (
-            await db.scalar(select(WeatherReview.status).where(WeatherReview.id == key))
-            == "pending"
-        ):
-            review_id = key
+        review_id = await store_review(db, key, question, state["answer"])
 
     result = {
         "description": state["answer"],

@@ -148,8 +148,29 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         location = {"latitude": 55.79, "longitude": 49.12, "hours": 4}
         batch = client.post("/weather/batch", headers=headers, json=[location] * 50)
         assert batch.status_code == 200 and len(batch.json()) == 50
+        with monkeypatch.context() as patch:
+            patch.setattr(routes, "AsyncSessionLocal", factory)
+            described = client.post(
+                "/weather/batch",
+                headers=headers,
+                json=[
+                    {
+                        **location,
+                        "title": city,
+                        "mode": "agents_only",
+                        "engine": "rules",
+                    }
+                    for city in ("Казань", "Москва")
+                ],
+            )
+        assert described.status_code == 200
+        for city, row in zip(("Казань", "Москва"), described.json(), strict=True):
+            assert row["description"].startswith(city)
+            assert row["mode"] == "agents_only"
+            assert row["critic_score"] == 10
 
         async def one_slow_engine(*args: Any) -> dict[str, Any]:
+            assert args[3] == "baseline"
             engine = args[4]
             if engine == "huggingface":
                 await asyncio.Event().wait()
@@ -161,12 +182,39 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
             compared = client.post(
                 "/weather/ensemble",
                 headers=headers,
-                json={**location, "engines": ["rules", "huggingface"]},
+                json={
+                    **location,
+                    "mode": "baseline",
+                    "engines": ["rules", "huggingface"],
+                },
             )
         assert compared.status_code == 200
         assert compared.json()["best"]["engine_used"] == "rules"
         assert compared.json()["variants"][1]["error"]
         assert compared.json()["warning"]
+
+        async def scored_candidate(*args: Any) -> dict[str, Any]:
+            mode, engine = args[3:5]
+            return {
+                "mode": mode,
+                "engine_used": engine,
+                "critic_score": 8 if engine == "rules" else 9,
+            }
+
+        with monkeypatch.context() as patch:
+            patch.setattr(routes, "explain", scored_candidate)
+            compared = client.post(
+                "/weather/ensemble",
+                headers=headers,
+                json={
+                    **location,
+                    "mode": "agents_only",
+                    "engines": ["rules", "huggingface"],
+                },
+            )
+        assert compared.status_code == 200
+        assert all(row["mode"] == "agents_only" for row in compared.json()["variants"])
+        assert compared.json()["best"]["engine_used"] == "huggingface"
         import_url = "/weather-admin/glossary/import-csv"
         csv = {"file": ("terms.csv", "title,text\nснег,Видимость снижается\n".encode())}
         assert client.post(import_url, headers=headers, files=csv).status_code == 403
@@ -315,6 +363,34 @@ async def test_weather_journey(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
         assert rerun["review_id"] is None
         assert (
             client.get("/hitl/uncertain/stats", headers=editor).json()["confirmed"] == 2
+        )
+        demo_payload = {**location, "title": "Казань"}
+        assert (
+            client.post("/hitl/demo", headers=headers, json=demo_payload).status_code
+            == 403
+        )
+        demo = client.post("/hitl/demo", headers=editor, json=demo_payload)
+        assert demo.status_code == 200, demo.text
+        ledger = demo.json()
+        assert ledger["critic_score"] < 7
+        assert [
+            step["attempt"]
+            for step in ledger["reasoning_log"]
+            if step["agent"] == "Editor"
+        ] == [1, 2]
+        assert ledger["reasoning_log"][-1]["stopped_reason"] == "rollback_regression"
+        assert ledger["reasoning_log"][-1]["final_passed"] is False
+        assert ledger["review_id"] in {
+            entry["id"]
+            for entry in client.get("/hitl/uncertain", headers=editor).json()[
+                "forecasts"
+            ]
+        }
+        assert (
+            client.post(
+                f"/hitl/uncertain/{ledger['review_id']}/reject", headers=editor
+            ).status_code
+            == 200
         )
     finally:
         client.close()

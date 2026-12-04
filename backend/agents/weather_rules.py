@@ -52,3 +52,24 @@ class WeatherRuleEditor(BaseAgent):
             {"agent": self.name, "changed": changed, "skipped": not bool(issues)}
         )
         return state
+
+
+class DemoRevisionEditor(BaseAgent):
+    """Return two visibly flawed revisions for the supervised HITL walkthrough."""
+
+    def __init__(self, weather: Weather):
+        super().__init__("Editor")
+        self.condition = weather.condition
+        self.wrong_temperature = weather.temperature_2m + 10
+
+    async def process(self, state: AgentState) -> AgentState:
+        attempt = int(state["iteration"])
+        lead = ("По прогнозу", "На улице будет")[attempt - 1]
+        candidate = (
+            f"{lead} {self.condition}. Температура {self.wrong_temperature:g} °C."
+        )
+        state.update(answer=candidate, editor_changed=True, editor_failed=False)
+        state["reasoning_log"].append(
+            {"agent": self.name, "attempt": attempt, "candidate": candidate}
+        )
+        return state

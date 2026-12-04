@@ -47,7 +47,14 @@ from backend.data.weather import (
 from backend.db.models import User
 from backend.db.session import AsyncSessionLocal
 from backend.db.weather import PlacePhoto, WeatherReview
-from backend.services.weather import MODES, Engine, EngineUnavailable, Mode, explain
+from backend.services.weather import (
+    MODES,
+    Engine,
+    EngineUnavailable,
+    Mode,
+    demonstrate_hitl,
+    explain,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -75,11 +82,14 @@ class WeatherOptions(BaseModel):
     modes: tuple[Mode, ...]
 
 
-class WeatherExplanationRequest(BaseModel):
+class ForecastLocation(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     title: str = Field(default="Локация", min_length=1, max_length=120)
     hours: int = Field(default=3, ge=1, le=48)
+
+
+class WeatherExplanationRequest(ForecastLocation):
     mode: Mode = "full"
     engine: Engine = "rules"
     draft: str | None = Field(default=None, min_length=1, max_length=4000)
@@ -136,6 +146,23 @@ async def explain_weather(
         )
     except EngineUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
+
+
+@router.post(
+    "/hitl/demo",
+    response_model=Explanation,
+    tags=["hitl"],
+    summary="Показать переход к редактору после двух попыток",
+)
+async def hitl_demo(
+    item: ForecastLocation, editor: EditorUser, db: SessionDependency
+) -> dict[str, Any]:
+    """Два учебных черновика Editor проверяются по реальным погодным данным."""
+    try:
+        weather = await forecast(item.latitude, item.longitude, item.hours)
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+        raise HTTPException(502, "Погодный сервис временно недоступен") from exc
+    return await demonstrate_hitl(db, weather, item.title)
 
 
 @router.get("/weather/geocode", response_model=list[CityMatch], tags=["forecast"])
@@ -499,10 +526,10 @@ async def manual_correction(
     return await save_correction(entry, db)
 
 
-class BatchLocation(BaseModel):
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+class BatchLocation(ForecastLocation):
     hours: int = Field(ge=1, le=48)
+    mode: Mode | None = None
+    engine: Engine = "rules"
 
 
 @router.post("/weather/batch", tags=["forecast"])
@@ -513,12 +540,25 @@ async def batch(
     async def get_one(item: BatchLocation) -> dict[str, Any]:
         try:
             result = await forecast(item.latitude, item.longitude, item.hours)
-            return {
-                "forecast": result.model_dump(mode="json"),
-                "condition": result.condition,
-            }
         except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             return {"error": "Прогноз недоступен"}
+        weather_data = {
+            "forecast": result.model_dump(mode="json"),
+            "condition": result.condition,
+        }
+        if item.mode is None:
+            return weather_data
+        try:
+            async with (
+                AsyncSessionLocal() as session,
+                asyncio.timeout(ENSEMBLE_TIMEOUT),
+            ):
+                details = await explain(
+                    session, result, item.title, item.mode, item.engine, True
+                )
+        except (EngineUnavailable, TimeoutError):
+            return {**weather_data, "error": "Текстовый движок недоступен"}
+        return {**weather_data, **details}
 
     result = []
     for offset in range(0, len(items), 4):
@@ -563,8 +603,9 @@ async def multiple_horizons(
     return results
 
 
-class EnsembleLocation(BatchLocation):
-    title: str = Field(default="Локация", min_length=1, max_length=120)
+class EnsembleLocation(ForecastLocation):
+    hours: int = Field(ge=1, le=48)
+    mode: Mode = "full"
     engines: list[Engine] = Field(min_length=2, max_length=4)
 
 
@@ -583,7 +624,7 @@ async def ensemble(item: EnsembleLocation, user: CurrentUser) -> dict[str, Any]:
             try:
                 async with asyncio.timeout(ENSEMBLE_TIMEOUT):
                     return await explain(
-                        session, weather, item.title, "full", engine, True
+                        session, weather, item.title, item.mode, engine, True
                     )
             except (EngineUnavailable, TimeoutError):
                 return {"engine_used": engine, "error": "Движок недоступен"}
