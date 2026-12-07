@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.deps import SessionDependency, require_editor
 from backend.db.models import GlossaryEntry, KnowledgeBaseEntry, ResponseCache
+from backend.retrieval.tm_lora import ADAPTER, search_tm
 
 router = APIRouter(
     prefix="/weather-admin",
@@ -23,6 +24,19 @@ router = APIRouter(
     dependencies=[Depends(require_editor)],
 )
 Library = Literal["glossary", "memory"]
+
+
+@router.get("/memory/search", summary="Поиск в TM с семантикой MiniLM или LoRA")
+async def memory_search(
+    db: SessionDependency, q: str, use_adapter: bool = False
+) -> list[dict[str, Any]]:
+    if use_adapter and not ADAPTER.is_file():
+        raise HTTPException(503, "Сначала обучите адаптер TM LoRA.")
+    hits = await search_tm(db, q[:200], use_adapter)
+    return [
+        {"title": row.question, "text": row.answer, "score": score}
+        for row, score in hits
+    ]
 
 
 class Entry(BaseModel):

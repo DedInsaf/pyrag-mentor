@@ -14,6 +14,7 @@ MODE_LABELS = {
     "glossary": "Глоссарий",
     "tm": "Архив · BM25",
     "tm_hybrid": "Архив · гибридный поиск",
+    "tm_lora": "Архив · LoRA",
     "agents_only": "Только агенты",
     "tm_hybrid_critic": "Гибридный поиск и Critic",
     "tm_hybrid_editor": "Гибридный поиск и Editor",
@@ -180,6 +181,7 @@ page = st.sidebar.radio(
         "Прогнозы списком",
         "Ансамбль",
         "Модерация",
+        "Глоссарий и TM",
         "Прогноз по фото",
         "Каталог мест",
         "Добавить фото",
@@ -366,6 +368,81 @@ elif page == "Прогнозы списком":
                 st.warning(result["error"])
             else:
                 show_explanation(result, show_log=False)
+elif page == "Глоссарий и TM":
+    st.header(page)
+    if st.session_state.role not in ("editor", "admin"):
+        st.info("Для работы со справочниками войдите как редактор.")
+        st.stop()
+    library = st.radio(
+        "Набор",
+        ["glossary", "memory"],
+        horizontal=True,
+        format_func={
+            "glossary": "Глоссарий",
+            "memory": "Память прогнозов (TM)",
+        }.__getitem__,
+    )
+    query = st.text_input("Поиск по записям", max_chars=120)
+    records = call("GET", f"/weather-admin/{library}", params={"q": query})
+    if records is not None:
+        if records:
+            st.dataframe(records)
+        else:
+            st.info("Подходящих записей нет.")
+    if library == "memory":
+        with st.expander("Сравнить поиск MiniLM и LoRA"):
+            phrase = st.text_input(
+                "Запрос к памяти", value="Казань снег", max_chars=200
+            )
+            if st.button("Сравнить MiniLM и LoRA", disabled=not phrase.strip()):
+                for column, label, use_adapter in zip(
+                    st.columns(2),
+                    ("MiniLM", "MiniLM + LoRA"),
+                    (False, True),
+                    strict=True,
+                ):
+                    with column:
+                        st.subheader(label)
+                        hits = call(
+                            "GET",
+                            "/weather-admin/memory/search",
+                            params={"q": phrase, "use_adapter": use_adapter},
+                        )
+                        if hits:
+                            st.dataframe(hits)
+                        elif hits == []:
+                            st.info("В памяти нет записей с такими словами.")
+    with st.expander("Добавить запись"):
+        with st.form(f"new-entry-{library}"):
+            title = st.text_input("Термин или вопрос", max_chars=500)
+            entry = st.text_area("Объяснение или ответ", max_chars=4000)
+            if st.form_submit_button("Сохранить запись"):
+                if not title.strip() or not entry.strip():
+                    st.warning("Заполните оба поля.")
+                else:
+                    result = call(
+                        "POST",
+                        f"/weather-admin/{library}",
+                        json={
+                            "title": title.strip(),
+                            "text": entry.strip(),
+                        },
+                    )
+                    if result:
+                        st.success(
+                            "Запись сохранена."
+                            if result["added"]
+                            else "Такая запись уже есть."
+                        )
+    csv_file = st.file_uploader("Импорт CSV UTF-8: title,text,source", type=["csv"])
+    if st.button("Импортировать CSV", disabled=csv_file is None) and csv_file:
+        imported = call(
+            "POST",
+            f"/weather-admin/{library}/import-csv",
+            files={"file": file_part(csv_file)},
+        )
+        if imported:
+            st.success(f"Добавлено записей: {imported['added']}")
 elif page == "Модерация":
     if st.session_state.role not in ("editor", "admin"):
         st.info("Раздел доступен модераторам.")
@@ -386,26 +463,6 @@ elif page == "Модерация":
             )
             st.metric("Попытки автоматической правки", attempts)
             show_explanation(result, expand_log=True)
-    with st.expander("Глоссарий и архив прогноза"):
-        library = st.radio(
-            "Набор",
-            ["glossary", "memory"],
-            horizontal=True,
-            format_func={"glossary": "Глоссарий", "memory": "Архив (TM)"}.__getitem__,
-        )
-        query = st.text_input("Поиск по набору")
-        records = call("GET", f"/weather-admin/{library}", params={"q": query})
-        if records:
-            st.dataframe(records)
-        csv_file = st.file_uploader("CSV UTF-8: title,text,source", type=["csv"])
-        if st.button("Импортировать CSV", disabled=csv_file is None) and csv_file:
-            imported = call(
-                "POST",
-                f"/weather-admin/{library}/import-csv",
-                files={"file": file_part(csv_file)},
-            )
-            if imported:
-                st.success(f"Добавлено записей: {imported['added']}")
     queue = call("GET", "/hitl/uncertain")
     if queue:
         for photo in queue["photos"]:

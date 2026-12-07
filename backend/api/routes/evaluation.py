@@ -22,7 +22,7 @@ class EvaluationRequest(BaseModel):
     limit: Annotated[int, Field(ge=1, le=10)] = 1
 
 
-@router.post("/run", summary="Сравнить восемь режимов на архивной выборке")
+@router.post("/run", summary="Сравнить режимы на архивной выборке")
 async def run(
     item: EvaluationRequest, db: SessionDependency
 ) -> dict[Mode, EvaluationScore]:

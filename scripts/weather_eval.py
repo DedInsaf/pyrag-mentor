@@ -1,4 +1,4 @@
-"""Evaluate the eight text-pipeline modes against held-out archive facts."""
+"""Evaluate text-pipeline modes against held-out archive facts."""
 
 import argparse
 import asyncio

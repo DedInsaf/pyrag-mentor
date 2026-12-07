@@ -26,6 +26,7 @@ from backend.core.constants import CRITIC_PASS_THRESHOLD
 from backend.data.weather import Weather
 from backend.db.models import GlossaryEntry, ResponseCache
 from backend.db.weather import WeatherReview
+from backend.retrieval.tm_lora import ADAPTER, search_tm
 from backend.retrieval.weather_index import index
 
 Mode = Literal[
@@ -33,6 +34,7 @@ Mode = Literal[
     "glossary",
     "tm",
     "tm_hybrid",
+    "tm_lora",
     "agents_only",
     "tm_hybrid_critic",
     "tm_hybrid_editor",
@@ -44,6 +46,7 @@ MODES: tuple[Mode, ...] = (
     "glossary",
     "tm",
     "tm_hybrid",
+    "tm_lora",
     "agents_only",
     "tm_hybrid_critic",
     "tm_hybrid_editor",
@@ -140,9 +143,16 @@ async def _explain(
             else "huggingface"
         )
     facts = weather.model_dump(mode="json")
+    adapter_version = None
+    if mode == "tm_lora":
+        try:
+            adapter_version = ADAPTER.stat().st_mtime_ns
+        except FileNotFoundError as exc:
+            raise EngineUnavailable("Сначала обучите адаптер TM LoRA.") from exc
     key = hashlib.sha256(
         json.dumps(
-            ["weather-v2", facts, label, mode, target, strict, draft], sort_keys=True
+            ["weather-v2", facts, label, mode, target, strict, draft, adapter_version],
+            sort_keys=True,
         ).encode()
     ).hexdigest()
     stmt = select(ResponseCache).where(
@@ -188,6 +198,9 @@ async def _explain(
         context.extend(
             await index.search(db, f"{label} {weather.condition}", mode != "tm")
         )
+    if mode == "tm_lora":
+        hits = await search_tm(db, f"{label} {weather.condition}", True)
+        context.extend(row.answer for row, _ in hits)
     reference = (
         f"{label}. Ожидается {weather.condition}, {weather.temperature_2m:g} °C. "
         f"Вероятность осадков {weather.precipitation_probability}%, "
